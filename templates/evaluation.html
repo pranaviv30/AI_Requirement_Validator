@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-intro">
+    <div class="intro-header-row">
+        <div>
+            <p class="eyebrow">EMPIRICAL BENCHMARKING</p>
+            <h2>Model Evaluation & Semantic Calibration</h2>
+            <p>Verification metrics evaluated against manually labeled requirements datasets and pairwise semantic similarity benchmarks.</p>
+        </div>
+    </div>
+</section>
+
+{% if evaluation %}
+<section class="metrics-summary-bar">
+    <div class="metric-box">
+        <span class="metric-num">{{ "%.2f"|format(evaluation.semantic_duplicate_evaluation.optimal_threshold) }}</span>
+        <span class="metric-label">Calibrated Threshold (MiniLM)</span>
+    </div>
+    <div class="metric-box">
+        <span class="metric-num">{{ "%.1f"|format(evaluation.semantic_duplicate_evaluation.test_performance.f1 * 100) }}%</span>
+        <span class="metric-label">Duplicate Detection F1 (Test)</span>
+    </div>
+    <div class="metric-box">
+        <span class="metric-num">{{ "%.1f"|format(evaluation.requirement_validation_evaluation.ambiguity_detection.f1 * 100) }}%</span>
+        <span class="metric-label">Ambiguity Detection F1</span>
+    </div>
+    <div class="metric-box">
+        <span class="metric-num">{{ "%.1f"|format(evaluation.requirement_validation_evaluation.category_classification.accuracy * 100) }}%</span>
+        <span class="metric-label">Category Accuracy</span>
+    </div>
+</section>
+
+<div class="dashboard-grid">
+    <section class="panel">
+        <h3>Semantic Duplicate Calibration Sweep (60/40 Split)</h3>
+        <p class="muted">Cosine similarity threshold sweep from 0.70 to 0.95 across 105 labeled pairs.</p>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Threshold</th>
+                        <th>Train Precision</th>
+                        <th>Train Recall</th>
+                        <th>Train F1</th>
+                        <th>Test Precision</th>
+                        <th>Test Recall</th>
+                        <th>Test F1</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in evaluation.semantic_duplicate_evaluation.sweep_curve %}
+                    <tr class="{% if item.threshold == evaluation.semantic_duplicate_evaluation.optimal_threshold %}highlight-row{% endif %}">
+                        <td><strong>{{ "%.2f"|format(item.threshold) }}{% if item.threshold == evaluation.semantic_duplicate_evaluation.optimal_threshold %} ★ Optimal{% endif %}</strong></td>
+                        <td>{{ "%.1f"|format(item.train_precision * 100) }}%</td>
+                        <td>{{ "%.1f"|format(item.train_recall * 100) }}%</td>
+                        <td><strong>{{ "%.1f"|format(item.train_f1 * 100) }}%</strong></td>
+                        <td>{{ "%.1f"|format(item.test_precision * 100) }}%</td>
+                        <td>{{ "%.1f"|format(item.test_recall * 100) }}%</td>
+                        <td><strong>{{ "%.1f"|format(item.test_f1 * 100) }}%</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h3>Confusion Matrix (Duplicate Detection Test Set)</h3>
+        <table class="confusion-matrix-table">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Pred: Non-Duplicate</th>
+                    <th>Pred: Duplicate</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <th>Actual: Non-Duplicate</th>
+                    <td class="cm-cell correct">{{ evaluation.semantic_duplicate_evaluation.test_performance.tn }} (TN)</td>
+                    <td class="cm-cell error">{{ evaluation.semantic_duplicate_evaluation.test_performance.fp }} (FP)</td>
+                </tr>
+                <tr>
+                    <th>Actual: Duplicate</th>
+                    <td class="cm-cell error">{{ evaluation.semantic_duplicate_evaluation.test_performance.fn }} (FN)</td>
+                    <td class="cm-cell correct">{{ evaluation.semantic_duplicate_evaluation.test_performance.tp }} (TP)</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h3 style="margin-top: 1.5rem;">Ambiguity & Quality Rule Detection</h3>
+        <p class="muted">Evaluated on 210 ground truth requirements in <code>data/labeled/requirements_labeled.csv</code>.</p>
+        <div class="stats-grid">
+            <div class="metric-card">
+                <span class="metric-value">{{ "%.1f"|format(evaluation.requirement_validation_evaluation.ambiguity_detection.precision * 100) }}%</span>
+                <span class="metric-label">Precision</span>
+            </div>
+            <div class="metric-card">
+                <span class="metric-value">{{ "%.1f"|format(evaluation.requirement_validation_evaluation.ambiguity_detection.recall * 100) }}%</span>
+                <span class="metric-label">Recall</span>
+            </div>
+            <div class="metric-card">
+                <span class="metric-value">{{ "%.1f"|format(evaluation.requirement_validation_evaluation.ambiguity_detection.f1 * 100) }}%</span>
+                <span class="metric-label">F1 Score</span>
+            </div>
+            <div class="metric-card">
+                <span class="metric-value">{{ "%.1f"|format(evaluation.requirement_validation_evaluation.ambiguity_detection.accuracy * 100) }}%</span>
+                <span class="metric-label">Accuracy</span>
+            </div>
+        </div>
+    </section>
+</div>
+{% else %}
+<section class="panel">
+    <h3>No evaluation results found</h3>
+    <p class="muted">Run <code>python evaluation.py</code> to execute the threshold sweep and benchmark the model against labeled datasets in <code>data/labeled/</code>.</p>
+</section>
+{% endif %}
+{% endblock %}

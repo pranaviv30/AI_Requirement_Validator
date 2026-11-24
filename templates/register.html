@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block auth_content %}
+<main class="login-page">
+    <section class="login-hero">
+        <div class="hero-art"><span>ƒ</span><span>∑</span><span>✓</span></div>
+        <p class="eyebrow">REQUIREMENTS VALIDATOR</p>
+        <h1>Create your ReqVerify Account</h1>
+        <p>Inspect clarity, consistency, testability, and traceability in software specifications with explainable NLP.</p>
+    </section>
+    <section class="login-card">
+        <p class="eyebrow">NEW USER REGISTRATION</p>
+        <h2>Register Account</h2>
+        <p class="muted">Passwords must be at least 10 characters long.</p>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+        {% endwith %}
+        <form method="post" action="{{ url_for('register') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label>Username
+                <input name="username" required autocomplete="username" minlength="3" maxlength="64" placeholder="Enter username">
+            </label>
+            <label>Password
+                <input name="password" type="password" required autocomplete="new-password" minlength="10" placeholder="Minimum 10 characters">
+            </label>
+            <label>Confirm Password
+                <input name="confirm_password" type="password" required autocomplete="new-password" minlength="10" placeholder="Re-enter password">
+            </label>
+            <button class="button primary full" type="submit">Register Account</button>
+            <p class="mt-2 text-center text-sm">
+                Already have an account? <a href="{{ url_for('login') }}" class="text-link">Sign in</a>
+            </p>
+        </form>
+    </section>
+</main>
+{% endblock %}

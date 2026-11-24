@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-intro"><p class="eyebrow">ENGINE OUTPUT</p><h2>Classification and issue review</h2><p>Every result below comes from the shared backend analysis pipeline.</p></section>
+<div class="filter-note">Score: <strong>{{ analysis.score.final_score }}/100</strong> · {{ analysis.score.note }}</div>
+{% for record in analysis.requirements %}
+<article class="requirement-card">
+    <div class="requirement-heading"><span class="req-id">{{ record.id }}</span><span class="tag {{ record.category|lower }}">{{ record.classification }}</span></div>
+    <h3>{{ record.text }}</h3>
+    {% if record.classification_evidence %}
+        <p class="muted"><b>Classification evidence:</b>
+        {% for category, terms in record.classification_evidence.items() %}
+            {{ category }} ({{ terms|join(", ") }}){% if not loop.last %}; {% endif %}
+        {% endfor %}
+        {% if record.secondary_categories %} · Secondary: {{ record.secondary_categories|join(", ") }}{% endif %}
+        </p>
+    {% endif %}
+    {% if record.issues %}
+        {% for issue in record.issues %}<div class="issue {{ issue.severity }}"><div><strong>{{ issue.issue_type }}</strong><span class="severity">{{ issue.severity }}</span></div><p><b>Evidence:</b> {{ issue.evidence }}</p><p>{{ issue.explanation }}</p><p class="suggestion">Suggestion: {{ issue.suggestion }}</p></div>{% endfor %}
+    {% else %}<div class="valid-state">✓ No supported issues detected for this requirement.</div>{% endif %}
+</article>
+{% endfor %}
+{% endblock %}

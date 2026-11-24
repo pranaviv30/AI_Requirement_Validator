@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ title }} · Requirements Validator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+{% if session.get("user") and request.endpoint != "login" %}
+<div class="app-shell">
+    <aside class="sidebar">
+        <a class="brand" href="{{ url_for('dashboard') }}">
+            <span class="brand-mark">RV</span>
+            <span>ReqVerify<br><strong>Validator</strong></span>
+        </a>
+        <nav>
+            <a href="{{ url_for('dashboard') }}" class="{% if request.endpoint == 'dashboard' %}active{% endif %}">Dashboard</a>
+            <a href="{{ url_for('analyze') }}" class="{% if request.endpoint == 'analyze' %}active{% endif %}">Analyze Requirements</a>
+            <a href="{{ url_for('results') }}" class="{% if request.endpoint == 'results' %}active{% endif %}">Classification & Issues</a>
+            <a href="{{ url_for('duplicates') }}" class="{% if request.endpoint == 'duplicates' %}active{% endif %}">Semantic Duplicates</a>
+            <a href="{{ url_for('conflicts') }}" class="{% if request.endpoint == 'conflicts' %}active{% endif %}">Conflict Review</a>
+            <a href="{{ url_for('rewrites') }}" class="{% if request.endpoint in ['rewrites', 'accept_rewrite'] %}active{% endif %}">Rewrite Suggestions</a>
+            <a href="{{ url_for('traceability') }}" class="{% if request.endpoint in ['traceability', 'create_link'] %}active{% endif %}">Traceability Matrix</a>
+            <a href="{{ url_for('test_cases') }}" class="{% if request.endpoint in ['test_cases', 'generate_test_cases_route'] %}active{% endif %}">Test Cases (BDD)</a>
+            <a href="{{ url_for('reports') }}" class="{% if request.endpoint in ['reports', 'report_preview'] %}active{% endif %}">Reports & Exports</a>
+        </nav>
+        <div class="sidebar-footer">
+            <a id="theme-toggle" class="theme-toggle-button" href="javascript:void(0)" title="Toggle dark/light mode">
+                <span class="theme-icon">🌙</span> <span class="theme-label">Dark Mode</span>
+            </a>
+            <a class="logout-link" href="{{ url_for('logout') }}">Log out</a>
+        </div>
+    </aside>
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                <span class="eyebrow">AI-BASED SOFTWARE REQUIREMENTS ANALYSIS & VALIDATION</span>
+                <h1>{{ title }}</h1>
+            </div>
+            <div class="user-info-area">
+                <span class="user-pill">{{ session.get("user") }}</span>
+            </div>
+        </header>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+    </main>
+</div>
+{% else %}
+    {% block auth_content %}{% endblock %}
+{% endif %}
+</body>
+</html>

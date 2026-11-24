@@ -1,0 +1,106 @@
+pair_id,first_text,second_text,expected_duplicate,label_status
+1,The customer can add an available product to the shopping cart.,The user shall be able to place an available item into their shopping cart.,1,seed
+2,The search catalog shall return matching product results within 1.5 seconds.,Product search queries must execute and render in under 1.5 seconds.,1,seed
+3,All network traffic between client browsers and servers shall use TLS 1.3 encryption.,Every communication channel between clients and backend hosts must be encrypted via TLS 1.3.,1,seed
+4,Session tokens must expire after 30 minutes of user inactivity.,Inactivity timeout for authenticated user sessions shall be 30 minutes.,1,seed
+5,Patients can schedule appointment consultations with available medical specialists.,The patient shall book a medical consultation with a chosen specialist doctor.,1,seed
+6,Bank customers can transfer funds between internal savings and checking accounts.,The system shall allow users to transfer money across their own bank accounts.,1,seed
+7,Students can enroll in available semester courses during open registration periods.,The portal shall permit eligible students to register for university course sections.,1,seed
+8,The system shall send an email confirmation upon successful payment processing.,"Upon payment completion, an order receipt email must be dispatched to the customer.",1,seed
+9,The system shall allow users to reset forgotten account passwords.,Users shall be permitted to initiate a password recovery procedure.,1,seed
+10,"Administrators can create, update, or archive product inventory entries.","The admin user can add, edit, or archive items in the product inventory.",1,seed
+11,The customer shall be able to track shipping progress via carrier tracking numbers.,Users can monitor parcel delivery status using the carrier tracking code.,1,seed
+12,The user can remove any selected item from the shopping cart before checkout.,Customers shall be able to delete items from their shopping cart prior to checkout.,1,seed
+13,The payment gateway transaction must complete within 3.0 seconds.,Payment gateway processing shall not exceed 3 seconds.,1,seed
+14,The system must process at least 500 orders per second concurrently.,The application shall support a minimum throughput of 500 orders per second.,1,seed
+15,Automated database snapshots must be created every 6 hours and retained for 30 days.,The database shall execute automated backups every six hours with 30-day retention.,1,seed
+16,The database shall encrypt data at rest using AES-256 encryption.,All persistent data stored in the database must be encrypted with AES-256.,1,seed
+17,Customer passwords must be stored using Argon2id or bcrypt hashing with individual salts.,The system shall hash customer passwords with Argon2id or bcrypt using unique salts.,1,seed
+18,The interface shall comply with WCAG 2.1 AA accessibility guidelines for color contrast.,Visual color contrast across the user interface must meet WCAG 2.1 AA requirements.,1,seed
+19,The portal shall support dark mode and light mode based on system preferences.,The web application must offer both dark and light themes respecting user system choices.,1,seed
+20,Failed transactional payment attempts shall automatically roll back database mutations.,"In the event of payment failure, all corresponding database changes must be rolled back.",1,seed
+21,The cloud service shall maintain 99.9% uptime during scheduled annual operational hours.,Annual service availability of the cloud platform shall be at least 99.9%.,1,seed
+22,API endpoints shall maintain version prefix tags such as /api/v1/ in route paths.,All exposed API routes must include a version prefix such as /api/v1/.,1,seed
+23,All backend source code modules shall maintain at least 80% automated unit test coverage.,Automated unit test coverage across backend code shall reach or exceed 80%.,1,seed
+24,"The web application frontend shall render consistently on Chrome, Firefox, Safari, and Edge.","Frontend pages must display and function properly across Chrome, Firefox, Safari, and Edge.",1,seed
+25,Backend services must package into Docker container images runnable on Linux x86_64 and ARM64.,The backend system shall be distributed as Docker containers compatible with Linux x86_64 and ARM64.,1,seed
+26,Users can apply valid discount promo codes during order checkout.,The checkout flow shall enable customers to submit valid promotion discount codes.,1,seed
+27,The system shall calculate applicable sales tax based on postal destination code.,Sales taxes must be computed automatically according to the delivery postal code.,1,seed
+28,Customers can download digital PDF receipts from their account order history.,The portal shall allow users to download PDF copies of purchase receipts from order history.,1,seed
+29,Audit logs must record every administrative privilege elevation with timestamp and user ID.,Any elevation of administrative privileges must be logged with the user identifier and timestamp.,1,seed
+30,The application shall sanitize user HTML input using bleach to prevent stored script injection.,User-submitted HTML content must be sanitized with bleach to eliminate script injection.,1,seed
+31,Password reset tokens must expire after 15 minutes and be single-use only.,Reset password links shall be valid for only 15 minutes and deactivated upon first use.,1,seed
+32,The search input field shall offer auto-completion suggestions after typing 3 characters.,"When a user types 3 or more characters in the search box, autocomplete recommendations shall appear.",1,seed
+33,Confirmation modals must require explicit confirmation before deleting saved user data.,A confirmation dialog must require explicit approval prior to removing saved user records.,1,seed
+34,The fleet management service shall broadcast GPS vehicle coordinates every 10 seconds.,Vehicle GPS location data shall be transmitted by the fleet service at 10-second intervals.,1,seed
+35,Drivers can accept delivery dispatch assignments and view optimized driving routes.,Delivery drivers shall be able to accept route dispatches and view navigation paths.,1,seed
+36,Warehouse staff can scan barcode labels using handheld optical scanners.,Handheld optical scanners shall allow warehouse workers to scan item barcodes.,1,seed
+37,The message queue shall persist unprocessed tasks across worker daemon restart events.,Unprocessed queue tasks must remain persistent even if worker processes are restarted.,1,seed
+38,The platform shall alert on-call DevOps engineers when error rates exceed 1% over 5 minutes.,DevOps on-call personnel shall be alerted if system errors exceed 1% within a 5-minute window.,1,seed
+39,All database schema changes must be versioned through automated migration scripts.,Database migrations must be tracked and versioned using automated migration files.,1,seed
+40,The search index must rebuild incrementally without locking query read replicas.,Incremental search indexing must proceed without imposing read locks on replica databases.,1,seed
+41,The identity provider must support SAML 2.0 and OpenID Connect single sign-on protocols.,Single sign-on via SAML 2.0 and OpenID Connect shall be supported by the identity provider.,1,seed
+42,The backup daemon shall transfer encrypted archives to offsite Amazon S3 buckets nightly.,Encrypted database backup archives shall be uploaded to an offsite S3 bucket every night.,1,seed
+43,The API rate limiter shall restrict anonymous requests to 60 requests per IP per minute.,Unauthenticated requests from a single IP address must be limited to 60 per minute.,1,seed
+44,The web server shall compress HTTP responses using Gzip or Brotli compression algorithms.,HTTP payloads returned by the server must be compressed with Gzip or Brotli.,1,seed
+45,The system shall reject file uploads containing executable extensions including .exe and .bat.,Files with executable extensions such as .exe and .bat must be rejected by the upload handler.,1,seed
+46,The customer can add an available product to the shopping cart.,The admin can add a new product category to the catalog.,0,seed
+47,The system expires passwords after 30 days.,The system expires passwords after 90 days.,0,seed
+48,The student can log in.,The student cannot log in.,0,seed
+49,The student can submit an assignment.,The faculty member can submit grades.,0,seed
+50,The system shall respond within 2 seconds.,The system shall respond within 10 seconds.,0,seed
+51,User accounts shall be locked after 5 failed login attempts.,User accounts shall be locked after 3 failed login attempts.,0,seed
+52,The customer shall select a delivery shipping address during checkout.,The customer shall select a payment method during checkout.,0,seed
+53,All network traffic shall use TLS 1.3 encryption.,Database backup files must be saved in plaintext format.,0,seed
+54,Patients can schedule appointment consultations.,Physicians can review digital diagnostic test results.,0,seed
+55,Bank customers can transfer funds between internal accounts.,Bank customers can download monthly account statements.,0,seed
+56,The portal shall permit eligible students to register for courses.,The library system shall track borrowed book due dates.,0,seed
+57,Users can cancel pending orders prior to warehouse dispatch.,Warehouse staff can scan barcode labels using handheld scanners.,0,seed
+58,Session tokens must expire after 30 minutes of user inactivity.,Session tokens must never expire under any circumstance.,0,seed
+59,The system shall allow users to reset forgotten account passwords.,The system shall prevent users from modifying their email address.,0,seed
+60,The interface shall comply with WCAG 2.1 AA accessibility guidelines.,The system shall maintain 99.9% uptime during operational hours.,0,seed
+61,The cloud service shall maintain 99.9% uptime.,The cloud service shall maintain 95.0% uptime.,0,seed
+62,Backend services must package into Docker container images.,Frontend code must be written in TypeScript and compiled with Webpack.,0,seed
+63,All backend source code modules shall maintain at least 80% test coverage.,All backend source code modules shall maintain at least 50% test coverage.,0,seed
+64,The web application frontend shall render consistently on Chrome.,The mobile application shall support push notifications on Android.,0,seed
+65,The customer shall be able to track shipping progress.,The customer can submit product reviews and star ratings.,0,seed
+66,The payment module shall accept credit cards.,The inventory module shall decrease stock counts upon order completion.,0,seed
+67,The system shall generate a unique invoice number for every purchase.,The system shall delete invoice records after 7 days.,0,seed
+68,"Fund transfers exceeding 10,000 dollars shall trigger fraud review.",Fund transfers exceeding 500 dollars shall trigger fraud review.,0,seed
+69,The search catalog shall return matching product results within 1.5 seconds.,The checkout page shall load in less than 2.0 seconds.,0,seed
+70,The database query latency must not exceed 200 ms.,The database query latency must not exceed 1000 ms.,0,seed
+71,The application will do stuff when the button is clicked.,The system shall send an email confirmation upon payment.,0,seed
+72,The portal shall display currency exchange rates updated every 60 minutes.,The portal shall display related product recommendations on item pages.,0,seed
+73,Audit logs must record every administrative privilege elevation.,System error logs must be deleted every 24 hours.,0,seed
+74,Screen readers shall announce real-time shopping cart item count updates.,The system shall calculate applicable sales tax based on postal code.,0,seed
+75,The mobile app must cache downloaded articles for offline reading.,The desktop portal must require an active high-speed internet connection.,0,seed
+76,Interactive button targets must measure at least 44 by 44 CSS pixels.,Font sizes across body text shall be no smaller than 14px.,0,seed
+77,The identity provider must support SAML 2.0.,The caching daemon must not exceed 4 GB RAM.,0,seed
+78,The API rate limiter shall restrict anonymous requests to 60 per minute.,The API rate limiter shall restrict anonymous requests to 1000 per minute.,0,seed
+79,Failed transactional payment attempts shall automatically roll back.,Successful orders shall generate a shipping label immediately.,0,seed
+80,The portal shall support dark mode and light mode.,The portal shall provide keyboard navigation shortcuts.,0,seed
+81,Customers can download digital PDF receipts.,Administrators can archive inactive product inventory entries.,0,seed
+82,The system shall allow anonymous guest checkout.,The system shall require all customers to log into an authenticated account.,0,seed
+83,Session idle timeout shall be 60 minutes.,Session idle timeout shall be 15 minutes.,0,seed
+84,The portal shall display product pricing inclusive of tax.,The portal shall display product pricing exclusive of tax.,0,seed
+85,The system mean time to recovery must not exceed 15 minutes.,The system mean time to recovery must not exceed 4 hours.,0,seed
+86,CPU utilization must remain below 75%.,Memory consumption must remain below 90%.,0,seed
+87,File upload throughput must maintain a minimum rate of 5 MB per second.,File upload throughput must maintain a minimum rate of 50 MB per second.,0,seed
+88,The portal shall offer auto-completion suggestions after typing 3 characters.,The portal shall offer auto-completion suggestions after typing 1 character.,0,seed
+89,The application shall sanitize user HTML input using bleach.,The web application shall accept raw HTML input without sanitization.,0,seed
+90,The database replica must automatically assume primary role within 30 seconds.,Database backups must be created every 24 hours.,0,seed
+91,The notification system shall send push notifications via Firebase.,The notification system shall throttle SMS messages to a maximum of 5 per hour.,0,seed
+92,The laboratory module shall upload blood analysis lab results.,The patient can view upcoming medical appointments.,0,seed
+93,The chat service shall deliver messages within 100 ms.,The search index must rebuild every 2 hours.,0,seed
+94,The search catalog shall return matching product results within 1.5 seconds.,The video streaming pipeline shall adapt bitrates dynamically.,0,seed
+95,The platform shall enforce two-factor authentication for staff.,The platform shall disable password authentication for all users.,0,seed
+96,The database shall encrypt data at rest using AES-256.,Network communication between microservices shall be plaintext.,0,seed
+97,Medical records must be protected in compliance with HIPAA.,Credit card numbers must be tokenized according to PCI-DSS.,0,seed
+98,The system shall reject file uploads containing .exe extensions.,The system shall accept uploaded image files in JPEG and PNG format.,0,seed
+99,The system shall enforce strong passwords containing at least 10 characters.,The system shall allow 4-character numeric PINs as account passwords.,0,seed
+100,Users can customize dashboard widgets using drag-and-drop.,Administrators can view real-time sales reporting dashboards.,0,seed
+101,The portal shall display estimated delivery arrival times.,The fleet management service shall broadcast vehicle coordinates.,0,seed
+102,The reporting service shall schedule weekly sales summaries every Monday.,The analytics daemon shall compute daily active user counts at midnight.,0,seed
+103,The web server shall compress HTTP responses using Gzip.,The database connection pool shall maintain 20 connections.,0,seed
+104,Form error messages shall clearly indicate the invalid field.,Confirmation modals must require explicit approval before deleting data.,0,seed
+105,The microservices architecture shall decouple inventory and payment.,Continuous integration build pipelines shall complete in under 10 minutes.,0,seed

@@ -1,0 +1,211 @@
+requirement_id,text,category_label,ambiguity_label,duplicate_group,conflict_label,label_status
+REQ-L001,"The customer shall be able to search products by title, category, or manufacturer.",Functional,0,G1,0,seed
+REQ-L002,"Users can filter search results by price range, rating, and availability.",Functional,0,,0,seed
+REQ-L003,The customer can add an available product to the virtual shopping cart.,Functional,0,G2,0,seed
+REQ-L004,The system shall allow users to place items into their shopping basket.,Functional,0,G2,0,seed
+REQ-L005,The user can remove any selected item from the shopping cart before checkout.,Functional,0,,0,seed
+REQ-L006,The customer shall select a delivery shipping address during checkout.,Functional,0,,0,seed
+REQ-L007,"The payment module shall accept credit cards, debit cards, and PayPal.",Functional,0,,0,seed
+REQ-L008,The system shall send an email confirmation upon successful payment processing.,Functional,0,G3,0,seed
+REQ-L009,"Upon payment completion, an order receipt email must be dispatched to the customer.",Functional,0,G3,0,seed
+REQ-L010,The system shall generate a unique invoice number for every completed purchase.,Functional,0,,0,seed
+REQ-L011,"Administrators can create, update, or archive product inventory entries.",Functional,0,,0,seed
+REQ-L012,The inventory count shall decrease automatically when an order is finalized.,Functional,0,,0,seed
+REQ-L013,The customer shall be able to track shipping progress via carrier tracking numbers.,Functional,0,,0,seed
+REQ-L014,Users can cancel pending orders prior to warehouse dispatch.,Functional,0,,0,seed
+REQ-L015,The system shall process refund requests within standard business policies.,Functional,1,,0,seed
+REQ-L016,The system shall allow users to reset forgotten account passwords.,Functional,0,G4,0,seed
+REQ-L017,Users shall be permitted to initiate a password recovery procedure.,Functional,0,G4,0,seed
+REQ-L018,The user can submit product reviews and star ratings after verified purchase.,Functional,0,,0,seed
+REQ-L019,Moderators can approve or reject submitted customer reviews.,Functional,0,,0,seed
+REQ-L020,The customer shall be able to maintain multiple saved shipping destinations.,Functional,0,,0,seed
+REQ-L021,The portal shall display related product recommendations on item pages.,Functional,0,,0,seed
+REQ-L022,Users can apply valid discount promo codes during order checkout.,Functional,0,,0,seed
+REQ-L023,The system shall calculate applicable sales tax based on postal destination code.,Functional,0,,0,seed
+REQ-L024,Customers can download digital PDF receipts from their account order history.,Functional,0,,0,seed
+REQ-L025,The admin console shall provide real-time sales reporting dashboards.,Functional,0,,0,seed
+REQ-L026,The portal must show appropriate content for diverse user personas.,Functional,1,,0,seed
+REQ-L027,The platform shall handle user requests smoothly and gracefully.,Functional,1,,0,seed
+REQ-L028,The application will do stuff when the button is clicked.,Functional,1,,0,seed
+REQ-L029,The portal should probably notify users about scheduled downtime.,Functional,1,,0,seed
+REQ-L030,System might send weekly newsletter emails to subscribed members.,Functional,1,,0,seed
+REQ-L031,The search catalog shall return matching product results within 1.5 seconds under peak load.,Performance,0,G5,0,seed
+REQ-L032,Product search queries must execute and render in under 1500 milliseconds.,Performance,0,G5,0,seed
+REQ-L033,The payment gateway transaction must complete within 3.0 seconds.,Performance,0,,0,seed
+REQ-L034,The checkout page shall load in less than 2.0 seconds over broadband connections.,Performance,0,,0,seed
+REQ-L035,The database query latency must not exceed 200 ms for 99th percentile operations.,Performance,0,,0,seed
+REQ-L036,The system must process at least 500 orders per second concurrently.,Performance,0,,0,seed
+REQ-L037,Batch invoice generation shall finish processing 1000 records within 60 seconds.,Performance,0,,0,seed
+REQ-L038,The system must be fast and responsive under all conditions.,Performance,1,,0,seed
+REQ-L039,The server should respond quickly to customer queries.,Performance,1,,0,seed
+REQ-L040,The web application must load fast for mobile visitors.,Performance,1,,0,seed
+REQ-L041,API requests shall be processed with minimal delay.,Performance,1,,0,seed
+REQ-L042,The system should perform well during high traffic sales events.,Performance,1,,0,seed
+REQ-L043,"The search service shall support 10,000 simultaneous active search sessions.",Performance,0,,0,seed
+REQ-L044,File upload throughput must maintain a minimum rate of 5 MB per second.,Performance,0,,0,seed
+REQ-L045,"Report rendering shall complete in under 5.0 seconds for datasets up to 50,000 rows.",Performance,0,,0,seed
+REQ-L046,CPU utilization must remain below 75% under standard operating workload.,Performance,0,,0,seed
+REQ-L047,Memory consumption of the caching daemon must not exceed 4 GB RAM.,Performance,0,,0,seed
+REQ-L048,Database indexing maintenance tasks shall complete within 30 minutes during off-peak hours.,Performance,0,,0,seed
+REQ-L049,The application should be rapid when fetching customer profile data.,Performance,1,,0,seed
+REQ-L050,Real-time stock level synchronization shall finish within 500 ms across regional nodes.,Performance,0,,0,seed
+REQ-L051,All network traffic between client browsers and servers shall use TLS 1.3 encryption.,Security,0,G6,0,seed
+REQ-L052,Every communication channel between clients and backend hosts must be encrypted via TLS 1.3.,Security,0,G6,0,seed
+REQ-L053,Customer passwords must be stored using Argon2id or bcrypt hashing with individual salts.,Security,0,,0,seed
+REQ-L054,User accounts shall be locked for 15 minutes after 5 consecutive failed login attempts.,Security,0,G7,1,seed
+REQ-L055,User accounts must never be locked regardless of failed authentication attempts.,Security,0,,1,seed
+REQ-L056,The portal shall enforce two-factor authentication for all administrative staff accounts.,Security,0,,0,seed
+REQ-L057,Session tokens must expire after 30 minutes of user inactivity.,Security,0,G8,0,seed
+REQ-L058,Inactivity timeout for authenticated user sessions shall be 30 minutes.,Security,0,G8,0,seed
+REQ-L059,All credit card numbers must be tokenized according to PCI-DSS compliance standards.,Security,0,,0,seed
+REQ-L060,The database shall encrypt data at rest using AES-256 encryption.,Security,0,,0,seed
+REQ-L061,The application must be completely secure against hackers.,Security,1,,0,seed
+REQ-L062,System shall implement safe and protected data storage.,Security,1,,0,seed
+REQ-L063,The security layer should be robust and invincible.,Security,1,,0,seed
+REQ-L064,Security rules shall be applied reasonably across all endpoints.,Security,1,,0,seed
+REQ-L065,The firewall must prevent unauthorized external network access attempts.,Security,0,,0,seed
+REQ-L066,Audit logs must record every administrative privilege elevation with timestamp and user ID.,Security,0,,0,seed
+REQ-L067,Password reset tokens must expire after 15 minutes and be single-use only.,Security,0,,0,seed
+REQ-L068,Customer personal identification records must be pseudonymized in testing environments.,Security,0,,0,seed
+REQ-L069,The portal shall implement Content Security Policy headers to mitigate XSS attacks.,Security,0,,0,seed
+REQ-L070,The system shall reject API requests lacking a valid HMAC authentication signature.,Security,0,,0,seed
+REQ-L071,The interface shall comply with WCAG 2.1 AA accessibility guidelines for color contrast.,Usability,0,,0,seed
+REQ-L072,Every input form field shall include an associated descriptive label element.,Usability,0,,0,seed
+REQ-L073,The web application must be user-friendly and intuitive.,Usability,1,,0,seed
+REQ-L074,The mobile layout should be easy to use for everyone.,Usability,1,,0,seed
+REQ-L075,Form error messages shall clearly indicate the invalid field and the required format.,Usability,0,,0,seed
+REQ-L076,The portal must provide keyboard navigation shortcuts for all primary checkout actions.,Usability,0,,0,seed
+REQ-L077,Interactive button targets must measure at least 44 by 44 CSS pixels on touch displays.,Usability,0,,0,seed
+REQ-L078,"The user interface should look modern, sleek, and pleasing.",Usability,1,,0,seed
+REQ-L079,Font sizes across body text shall be no smaller than 14px on desktop viewports.,Usability,0,,0,seed
+REQ-L080,The checkout stepper shall indicate current progress through numbered visual milestones.,Usability,0,,0,seed
+REQ-L081,The search input field shall offer auto-completion suggestions after typing 3 characters.,Usability,0,,0,seed
+REQ-L082,Confirmation modals must require explicit confirmation before deleting saved user data.,Usability,0,,0,seed
+REQ-L083,Screen readers shall announce real-time shopping cart item count updates.,Usability,0,,0,seed
+REQ-L084,Help tooltips shall accompany technical form input fields.,Usability,0,,0,seed
+REQ-L085,The UI shall be self-explanatory to novice users.,Usability,1,,0,seed
+REQ-L086,The platform shall support dark mode and light mode based on system preferences.,Usability,0,,0,seed
+REQ-L087,Breadcrumb navigation links shall appear on all catalog category and product pages.,Usability,0,,0,seed
+REQ-L088,Page titles shall accurately describe current screen context for browser bookmarking.,Usability,0,,0,seed
+REQ-L089,The portal must provide pleasant user experiences throughout navigation.,Usability,1,,0,seed
+REQ-L090,Interactive animations shall respect user prefers-reduced-motion operating system settings.,Usability,0,,0,seed
+REQ-L091,The cloud service shall maintain 99.9% uptime during scheduled annual operational hours.,Reliability,0,,0,seed
+REQ-L092,The system mean time to recovery (MTTR) following an outage must not exceed 15 minutes.,Reliability,0,,0,seed
+REQ-L093,Automated database snapshots must be created every 6 hours and retained for 30 days.,Reliability,0,,0,seed
+REQ-L094,The database replica must automatically assume primary role within 30 seconds of node failure.,Reliability,0,,0,seed
+REQ-L095,The application should be reliable and avoid crashing.,Reliability,1,,0,seed
+REQ-L096,The system will be robust and fault-tolerant at all times.,Reliability,1,,0,seed
+REQ-L097,Failed transactional payment attempts shall automatically roll back database mutations.,Reliability,0,,0,seed
+REQ-L098,The message queue shall persist unprocessed tasks across worker daemon restart events.,Reliability,0,,0,seed
+REQ-L099,The platform shall alert on-call DevOps engineers when error rates exceed 1% over 5 minutes.,Reliability,0,,0,seed
+REQ-L100,Data loss recovery point objective (RPO) shall not exceed 5 minutes in disaster recovery.,Reliability,0,,0,seed
+REQ-L101,The software must guarantee zero data corruption during power interruptions.,Reliability,0,,0,seed
+REQ-L102,External third-party API timeout errors shall be retried up to 3 times with exponential backoff.,Reliability,0,,0,seed
+REQ-L103,System components shall isolate failures using circuit breaker design patterns.,Reliability,0,,0,seed
+REQ-L104,The service should stay up smoothly forever.,Reliability,1,,0,seed
+REQ-L105,Health check endpoints must respond with HTTP 200 within 1.0 second on healthy instances.,Reliability,0,,0,seed
+REQ-L106,All backend source code modules shall maintain at least 80% automated unit test coverage.,Maintainability,0,,0,seed
+REQ-L107,Cyclomatic code complexity for any individual function must not exceed 15.,Maintainability,0,,0,seed
+REQ-L108,"Code should be clean, readable, and well structured.",Maintainability,1,,0,seed
+REQ-L109,The codebase shall adhere strictly to PEP 8 formatting rules verified by flake8 linters.,Maintainability,0,,0,seed
+REQ-L110,All database schema changes must be versioned through automated migration scripts.,Maintainability,0,,0,seed
+REQ-L111,API endpoints shall maintain version prefix tags such as /api/v1/ in route paths.,Maintainability,0,,0,seed
+REQ-L112,Microservices must publish OpenAPI 3.0 specification documents for all exposed routes.,Maintainability,0,,0,seed
+REQ-L113,The project documentation should be comprehensive and helpful.,Maintainability,1,,0,seed
+REQ-L114,Continuous integration build and test pipelines shall complete in under 10 minutes.,Maintainability,0,,0,seed
+REQ-L115,All external software dependencies must be pinned to explicit versions in requirements files.,Maintainability,0,,0,seed
+REQ-L116,Third-party libraries with known CVE critical vulnerabilities shall fail the automated CI build.,Maintainability,0,,0,seed
+REQ-L117,"Log messages must be formatted in structured JSON containing timestamp, level, and trace ID.",Maintainability,0,,0,seed
+REQ-L118,System components should be easily maintainable by future developers.,Maintainability,1,,0,seed
+REQ-L119,Environment-specific configuration values must be loaded from environment variables.,Maintainability,0,,0,seed
+REQ-L120,"The microservices architecture shall decouple inventory, payment, and notification domains.",Maintainability,0,,0,seed
+REQ-L121,"The web application frontend shall render consistently on Chrome, Firefox, Safari, and Edge.",Portability,0,,0,seed
+REQ-L122,Backend services must package into Docker container images runnable on Linux x86_64 and ARM64.,Portability,0,,0,seed
+REQ-L123,The system should work everywhere on all platforms.,Portability,1,,0,seed
+REQ-L124,The application shall run smoothly on both Android 11+ and iOS 15+ mobile devices.,Portability,0,,0,seed
+REQ-L125,Database layer abstractions must support both PostgreSQL 14+ and SQLite 3.35+ engines.,Portability,0,,0,seed
+REQ-L126,The user interface shall adapt dynamically to viewports from 360px mobile to 2560px desktop.,Portability,0,,0,seed
+REQ-L127,The software must not depend on proprietary vendor-locked cloud storage APIs.,Portability,0,,0,seed
+REQ-L128,Configuration files must be serializable to standard YAML and JSON formats.,Portability,0,,0,seed
+REQ-L129,The portal should be easily portable to new operating environments.,Portability,1,,0,seed
+REQ-L130,The system shall execute without modification on Kubernetes 1.25 or higher clusters.,Portability,0,,0,seed
+REQ-L131,Patients can schedule appointment consultations with available medical specialists.,Functional,0,G9,0,seed
+REQ-L132,The patient shall book a medical consultation with a chosen specialist doctor.,Functional,0,G9,0,seed
+REQ-L133,Physicians can review digital diagnostic test results and write electronic prescriptions.,Functional,0,,0,seed
+REQ-L134,The laboratory module shall upload blood analysis lab results directly to patient records.,Functional,0,,0,seed
+REQ-L135,Patients shall receive SMS appointment reminder notices 24 hours prior to scheduled visits.,Functional,0,,0,seed
+REQ-L136,Medical records must be protected in strict compliance with HIPAA privacy regulations.,Security,0,,0,seed
+REQ-L137,Bank customers can transfer funds between internal savings and checking accounts.,Functional,0,G10,0,seed
+REQ-L138,The system shall allow users to transfer money across their own bank accounts.,Functional,0,G10,0,seed
+REQ-L139,"Fund transfers exceeding 10,000 dollars shall trigger secondary fraud review verification.",Security,0,,0,seed
+REQ-L140,The system must notify account holders immediately via push alert upon withdrawal events.,Functional,0,,0,seed
+REQ-L141,Students can enroll in available semester courses during open registration periods.,Functional,0,G11,0,seed
+REQ-L142,The portal shall permit eligible students to register for university course sections.,Functional,0,G11,0,seed
+REQ-L143,Faculty members can record assignment grades and calculate cumulative semester marks.,Functional,0,,0,seed
+REQ-L144,Students can view attendance records and download unofficial academic transcripts.,Functional,0,,0,seed
+REQ-L145,The library system shall track borrowed book due dates and calculate overdue late fines.,Functional,0,,0,seed
+REQ-L146,Drivers can accept delivery dispatch assignments and view optimized driving routes.,Functional,0,,0,seed
+REQ-L147,Warehouse staff can scan barcode labels using handheld optical scanners.,Functional,0,,0,seed
+REQ-L148,The fleet management service shall broadcast GPS vehicle coordinates every 10 seconds.,Functional,0,,0,seed
+REQ-L149,Suppliers can upload electronic inventory catalog files in CSV format.,Functional,0,,0,seed
+REQ-L150,The system shall compute estimated delivery arrival times based on traffic conditions.,Functional,0,,0,seed
+REQ-L151,The software should be good and bug-free.,Functional,1,,0,seed
+REQ-L152,The system shall process data as fast as possible.,Performance,1,,0,seed
+REQ-L153,Users should be able to do administrative stuff.,Functional,1,,0,seed
+REQ-L154,System should be designed with high quality in mind.,Maintainability,1,,0,seed
+REQ-L155,The application might support multiple languages in the future.,Portability,1,,0,seed
+REQ-L156,Reports should look pretty and clear.,Usability,1,,0,seed
+REQ-L157,The database will be very huge and handle everything.,Reliability,1,,0,seed
+REQ-L158,Security features shall be implemented appropriately.,Security,1,,0,seed
+REQ-L159,The search function should find things quickly.,Performance,1,,0,seed
+REQ-L160,The system shall respond immediately.,Performance,1,,0,seed
+REQ-L161,The system shall export transaction ledgers to CSV and XLSX formats upon user request.,Functional,0,,0,seed
+REQ-L162,The identity provider must support SAML 2.0 and OpenID Connect single sign-on protocols.,Security,0,,0,seed
+REQ-L163,The backup daemon shall transfer encrypted archives to offsite Amazon S3 buckets nightly.,Reliability,0,,0,seed
+REQ-L164,The payment module must validate credit card expiration dates prior to gateway authorization.,Functional,0,,0,seed
+REQ-L165,The video streaming pipeline shall adapt bitrates dynamically based on network bandwidth.,Performance,0,,0,seed
+REQ-L166,The portal shall display currency exchange rates updated every 60 minutes from forex feeds.,Functional,0,,0,seed
+REQ-L167,Audit logs must retain user session history for a minimum retention window of 365 days.,Security,0,,0,seed
+REQ-L168,The email delivery microservice shall send notifications via AWS SES with DKIM signatures.,Reliability,0,,0,seed
+REQ-L169,The mobile app must cache downloaded articles for offline reading when disconnected.,Functional,0,,0,seed
+REQ-L170,The caching layer must invalidate cached product entries within 5 seconds of price updates.,Performance,0,,0,seed
+REQ-L171,The search index must rebuild incrementally without locking query read replicas.,Reliability,0,,0,seed
+REQ-L172,The system shall enforce strong passwords containing at least 10 characters with numbers.,Security,0,,0,seed
+REQ-L173,Users can export personal account data in compliance with GDPR Right to Data Portability.,Functional,0,,0,seed
+REQ-L174,The application shall sanitize user HTML input using bleach to prevent stored script injection.,Security,0,,0,seed
+REQ-L175,The notification system shall throttle SMS messages to a maximum of 5 per user per hour.,Functional,0,,0,seed
+REQ-L176,The system shall log all 5xx server exceptions to Sentry error monitoring within 2 seconds.,Reliability,0,,0,seed
+REQ-L177,The portal shall render mathematical formulas using KaTeX on documentation articles.,Usability,0,,0,seed
+REQ-L178,The payment service shall automatically re-query ambiguous gateway transactions after 30 seconds.,Reliability,0,,0,seed
+REQ-L179,The chat service shall deliver messages between active WebSocket clients within 100 ms.,Performance,0,,0,seed
+REQ-L180,The analytics daemon shall compute daily active user counts every midnight UTC.,Functional,0,,0,seed
+REQ-L181,The system shall allow anonymous guest checkout without requiring account registration.,Functional,0,,1,seed
+REQ-L182,The system shall require all customers to log into an authenticated account before checkout.,Functional,0,,1,seed
+REQ-L183,Session idle timeout shall be 60 minutes for student laboratory workstations.,Security,0,,1,seed
+REQ-L184,Session idle timeout shall be 15 minutes for all computer laboratory workstations.,Security,0,,1,seed
+REQ-L185,The portal shall display product pricing inclusive of all value-added taxes.,Functional,0,,1,seed
+REQ-L186,The portal shall display product net pricing exclusive of value-added taxes.,Functional,0,,1,seed
+REQ-L187,User profile pictures must be cropped to exactly 200 by 200 pixels.,Functional,0,,0,seed
+REQ-L188,The system shall compress uploaded avatar photos to WebP format below 200 KB.,Performance,0,,0,seed
+REQ-L189,Users can toggle email subscription preferences directly from profile settings.,Functional,0,,0,seed
+REQ-L190,The system shall generate XML sitemaps for search engine crawlers daily.,Functional,0,,0,seed
+REQ-L191,The platform shall support OAuth 2.0 authentication via Google and GitHub accounts.,Security,0,,0,seed
+REQ-L192,The invoice service shall generate PDF documents adhering to PDF/A archival standards.,Functional,0,,0,seed
+REQ-L193,The web server shall compress HTTP responses using Gzip or Brotli compression algorithms.,Performance,0,,0,seed
+REQ-L194,The system shall reject file uploads containing executable extensions including .exe and .bat.,Security,0,,0,seed
+REQ-L195,The application shall provide full-text search capability across customer support tickets.,Functional,0,,0,seed
+REQ-L196,The database connection pool shall maintain between 5 and 50 persistent connections.,Performance,0,,0,seed
+REQ-L197,The system must warn users 2 minutes before automatic session expiration occurs.,Usability,0,,0,seed
+REQ-L198,Customer address validation shall query Google Maps Geocoding API for accuracy.,Functional,0,,0,seed
+REQ-L199,The portal shall display estimated taxes and shipping costs prior to payment authorization.,Usability,0,,0,seed
+REQ-L200,The system shall maintain an immutable audit trail of all financial ledger transactions.,Security,0,,0,seed
+REQ-L201,The notification system shall send push notifications via Firebase Cloud Messaging.,Functional,0,,0,seed
+REQ-L202,Product reviews must be marked as verified purchase when order records confirm delivery.,Functional,0,,0,seed
+REQ-L203,The reporting service shall schedule weekly sales summaries every Monday at 08:00 AM.,Functional,0,,0,seed
+REQ-L204,The web application shall load essential CSS inline to optimize first contentful paint.,Performance,0,,0,seed
+REQ-L205,The system shall purge temporary uploaded files older than 24 hours automatically.,Reliability,0,,0,seed
+REQ-L206,Users can customize dashboard widgets using drag-and-drop reordering controls.,Usability,0,,0,seed
+REQ-L207,The payment microservice shall record PCI audit logs to a dedicated write-only log vault.,Security,0,,0,seed
+REQ-L208,The search autocomplete shall return cached suggestion lists in under 50 milliseconds.,Performance,0,,0,seed
+REQ-L209,The platform shall support multi-tenant database partitioning using PostgreSQL schemas.,Maintainability,0,,0,seed
+REQ-L210,The API rate limiter shall restrict anonymous requests to 60 requests per IP per minute.,Security,0,,0,seed

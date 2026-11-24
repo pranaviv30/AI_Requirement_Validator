@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-intro">
+    <p class="eyebrow">CONTINUOUS QUALITY IMPROVEMENT</p>
+    <h2>Rewrite suggestions</h2>
+    <p>
+        Deterministic, issue-specific suggestions are generated from detected violations.
+        Review every suggestion before accepting it because only you can confirm the intended meaning.
+        You can edit and fine-tune each requirement directly in the text area below and accept the revision to recalculate your quality score.
+    </p>
+</section>
+
+{% for record in records %}
+<article class="rewrite-card">
+    <div class="rewrite-header">
+        <span class="req-id">{{ record.id }}</span>
+        {% if record.score %}
+        <span class="score-badge grade-{{ record.grade or 'A' }}">{{ record.score }}/100 (Grade {{ record.grade or 'N/A' }})</span>
+        {% endif %}
+    </div>
+
+    <h3>Original</h3>
+    <p class="original">{{ record.text }}</p>
+
+    {% if record.issues %}
+    <p class="muted"><b>Detected issues:</b>
+        {% for issue in record.issues %}
+        {{ issue.issue_type }}{% if issue.evidence %} ({{ issue.evidence }}){% endif %}{% if not loop.last %}; {% endif %}
+        {% endfor %}
+    </p>
+    {% endif %}
+
+    {% if record.generation_error %}
+    <p class="flash error">{{ record.generation_error }}</p>
+    {% elif record.alternatives %}
+    <div class="rewrite-grid">
+        {% for alternative in record.alternatives %}
+        <div>
+            <p>{{ alternative.text }}</p>
+            <button
+                class="button outline copy-button"
+                type="button"
+                data-copy="{{ alternative.text }}"
+            >
+                Copy
+            </button>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted">No rewrite needed.</p>
+    {% endif %}
+
+    <div class="accept-rewrite-section">
+        <form class="rewrite-accept-form" method="POST" action="{{ url_for('accept_rewrite') }}">
+            <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+            <input type="hidden" name="req_id" value="{{ record.id }}">
+            <label for="revised-{{ record.id }}"><strong>Fine-Tune & Accept Revision:</strong></label>
+            <textarea
+                id="revised-{{ record.id }}"
+                name="revised_text"
+                rows="3"
+                class="form-control full-width"
+                required
+            >{% if record.alternatives %}{{ record.alternatives[0].text }}{% else %}{{ record.text }}{% endif %}</textarea>
+            <div class="form-actions" style="margin-top: 10px;">
+                <input class="button primary" type="submit" value="Accept & Re-evaluate Requirement">
+            </div>
+        </form>
+    </div>
+</article>
+{% else %}
+<div class="empty-state compact">
+    <h3>No requirements currently need rewrite suggestions.</h3>
+</div>
+{% endfor %}
+{% endblock %}

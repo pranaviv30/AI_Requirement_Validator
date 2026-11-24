@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-intro">
+    <div class="intro-header-row">
+        <div>
+            <p class="eyebrow">AUTOMATED VERIFICATION</p>
+            <h2>BDD Test Cases & Boundary Value Analysis</h2>
+            <p>Generate draft Given/When/Then acceptance criteria and three-point boundary value partitions (below, at, and above constraint limits) for every validated requirement.</p>
+        </div>
+        <div class="header-actions button-group">
+            <form method="POST" action="{{ url_for('generate_test_cases_route') }}" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+                <button class="button primary" type="submit">⚡ Generate Test Cases</button>
+            </form>
+            <a class="button secondary" href="{{ url_for('export_test_cases') }}">Export Test Cases (CSV)</a>
+        </div>
+    </div>
+</section>
+
+{% if test_cases %}
+<div class="test-cases-grid">
+    {% for tc in test_cases %}
+    <article class="test-case-card">
+        <div class="test-case-header">
+            <div>
+                <span class="req-id">{{ tc.req_id }}</span>
+                <span class="tc-id">#{{ tc.id }}</span>
+                <span class="badge info">{{ tc.category }}</span>
+            </div>
+            <span class="status-indicator draft">{{ tc.status }}</span>
+        </div>
+
+        <h3 class="test-case-title">{{ tc.title }}</h3>
+
+        <div class="source-req-quote">
+            <span class="quote-label">Source Requirement:</span>
+            <p>{{ tc.req_text }}</p>
+        </div>
+
+        <div class="bdd-spec-box">
+            <div class="bdd-clause"><span class="bdd-keyword">GIVEN</span> {{ tc.given_clause }}</div>
+            <div class="bdd-clause"><span class="bdd-keyword">WHEN</span> {{ tc.when_clause }}</div>
+            <div class="bdd-clause"><span class="bdd-keyword">THEN</span> {{ tc.then_clause }}</div>
+        </div>
+
+        {% if tc.boundary_values %}
+        <div class="boundary-values-section">
+            <h4>Boundary Value Equivalence Partitions:</h4>
+            <div class="boundary-cards-container">
+                {% for b in tc.boundary_values %}
+                <div class="boundary-spec-chip">
+                    <span class="param-name">{{ b.parameter|upper }} (Target: {{ b.target_value }})</span>
+                    <div class="partition-grid">
+                        <div class="part-item below">
+                            <span class="part-label">Below (X-1)</span>
+                            <code>{{ b.partitions.below_boundary }}</code>
+                        </div>
+                        <div class="part-item at">
+                            <span class="part-label">Boundary (X)</span>
+                            <code>{{ b.partitions.at_boundary }}</code>
+                        </div>
+                        <div class="part-item above">
+                            <span class="part-label">Above (X+1)</span>
+                            <code>{{ b.partitions.above_boundary }}</code>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state panel">
+    <h3>No test cases generated yet</h3>
+    <p>Click "Generate Test Cases" above to automatically derive BDD Given/When/Then scenarios and numeric boundary value partitions for all analyzed requirements.</p>
+    <form method="POST" action="{{ url_for('generate_test_cases_route') }}">
+        <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+        <button class="button primary" type="submit">Generate Draft Test Cases Now</button>
+    </form>
+</div>
+{% endif %}
+{% endblock %}

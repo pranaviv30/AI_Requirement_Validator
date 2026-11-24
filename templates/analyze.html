@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-intro"><p class="eyebrow">INPUT & EXTRACTION</p><h2>Prepare your requirement set</h2><p>Paste one requirement per line or upload a supported text-based document. Extracted lines become the shared analysis input.</p></section>
+<form class="panel form-panel" method="post" enctype="multipart/form-data">
+    <label>Requirements, one per line<textarea name="requirements" rows="12" placeholder="The system shall respond within 2 seconds.&#10;Admin can create a user account."></textarea></label>
+    <div class="upload-box"><label>Upload TXT, CSV, XLSX, DOCX or PDF<input type="file" name="document" accept=".txt,.csv,.xlsx,.docx,.pdf"></label><small>Scanned PDFs are not supported because OCR is not implemented.</small></div>
+    <button class="button primary" type="submit">Analyze requirements</button>
+</form>
+{% endblock %}

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-intro">
+    <div class="intro-header-row">
+        <div>
+            <p class="eyebrow">REQUIREMENTS TRACEABILITY</p>
+            <h2>Traceability Matrix & Link Management</h2>
+            <p>Establish bidirectional trace links between requirements, tests, derived artifacts, and conflict pairs to verify test coverage and avoid orphan artifacts.</p>
+        </div>
+        <div class="header-actions">
+            <a class="button secondary" href="{{ url_for('export_traceability') }}">Export Matrix (CSV)</a>
+        </div>
+    </div>
+</section>
+
+{% if metrics %}
+<section class="metrics-summary-bar">
+    <div class="metric-box">
+        <span class="metric-num">{{ metrics.coverage_pct }}%</span>
+        <span class="metric-label">Verification Coverage</span>
+    </div>
+    <div class="metric-box">
+        <span class="metric-num">{{ metrics.total_links }}</span>
+        <span class="metric-label">Total Active Links</span>
+    </div>
+    <div class="metric-box">
+        <span class="metric-num">{{ metrics.total_requirements }}</span>
+        <span class="metric-label">Project Requirements</span>
+    </div>
+    <div class="metric-box">
+        <span class="metric-num">{{ metrics.untested_requirements|length }}</span>
+        <span class="metric-label">Untested Requirements</span>
+    </div>
+    <div class="metric-box">
+        <span class="metric-num">{{ metrics.orphan_links|length }}</span>
+        <span class="metric-label">Orphan Links</span>
+    </div>
+</section>
+{% endif %}
+
+<section class="panel">
+    <h3>Establish New Trace Link</h3>
+    <form class="trace-link-form" method="POST" action="{{ url_for('create_link') }}">
+        <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+        <div class="form-row">
+            <div class="form-group">
+                <label for="source_req_id">Source Requirement ID</label>
+                <input type="text" id="source_req_id" name="source_req_id" placeholder="e.g. REQ-001" required>
+            </div>
+            <div class="form-group">
+                <label for="link_type">Relationship Type</label>
+                <select id="link_type" name="link_type" required>
+                    <option value="tested_by">tested_by (Test Case)</option>
+                    <option value="duplicate_of">duplicate_of (Identical/Semantic)</option>
+                    <option value="conflicts_with">conflicts_with (Contradiction)</option>
+                    <option value="derived_from">derived_from (Parent Requirement)</option>
+                    <option value="rewritten_from">rewritten_from (Improved Version)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="target_req_id">Target Artifact / Requirement ID</label>
+                <input type="text" id="target_req_id" name="target_req_id" placeholder="e.g. TC-001 or REQ-002" required>
+            </div>
+            <div class="form-group grow">
+                <label for="description">Rationale / Description (Optional)</label>
+                <input type="text" id="description" name="description" placeholder="e.g. Validated by latency test suite">
+            </div>
+            <div class="form-group action-align">
+                <button class="button primary" type="submit">Create Link</button>
+            </div>
+        </div>
+    </form>
+</section>
+
+<section class="panel">
+    <h3>Traceability Link Registry</h3>
+    {% if links %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Link ID</th>
+                <th>Source Artifact</th>
+                <th>Relationship</th>
+                <th>Target Artifact</th>
+                <th>Description</th>
+                <th>Status</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for link in links %}
+            <tr>
+                <td><code>#{{ link.id }}</code></td>
+                <td><strong>{{ link.source_req_id }}</strong></td>
+                <td><span class="badge {{ link.link_type }}">{{ link.link_type }}</span></td>
+                <td><strong>{{ link.target_req_id }}</strong></td>
+                <td>{{ link.description or '—' }}</td>
+                <td><span class="status-indicator active">{{ link.status }}</span></td>
+                <td>
+                    <form method="POST" action="{{ url_for('delete_link', link_id=link.id) }}" onsubmit="return confirm('Delete this trace link?');">
+                        <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
+                        <button class="button danger small" type="submit">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        <p>No trace links established yet. Use the form above to connect requirements or generate automated test cases.</p>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

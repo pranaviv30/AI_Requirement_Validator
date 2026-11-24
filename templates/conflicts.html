@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-intro"><p class="eyebrow">CONSISTENCY CHECK</p><h2>Conflict review</h2><p>These are possible contradictions covered by the implemented rules and require human review.</p></section>
+{% for conflict in analysis.conflicts %}<div class="conflict-card"><div><span class="req-id">REQ-{{ "%03d"|format(conflict.first_id) }}</span><p>{{ analysis.requirements[conflict.first_id - 1].text }}</p></div><strong>vs</strong><div><span class="req-id">REQ-{{ "%03d"|format(conflict.second_id) }}</span><p>{{ analysis.requirements[conflict.second_id - 1].text }}</p></div><footer><b>{{ conflict.category }}</b> · {{ conflict.evidence }} · {{ conflict.explanation }}</footer></div>{% else %}<div class="empty-state compact"><h3>No supported conflicts detected.</h3></div>{% endfor %}
+{% endblock %}

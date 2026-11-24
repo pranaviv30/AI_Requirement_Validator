@@ -1,0 +1,33 @@
+﻿{% extends "base.html" %}
+{% block content %}
+<style>
+.duplicate-pair { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:16px; align-items:start; padding:18px; margin:14px 0; border:1px solid #e1e5f0; border-radius:14px; background:#fff; }
+.duplicate-side { min-width:0; }
+.duplicate-side .req-id { display:inline-block; width:auto; max-width:100%; margin-bottom:10px; padding:5px 10px; border-radius:20px; background:#efedff; white-space:nowrap; }
+.duplicate-side p { margin:0; overflow-wrap:anywhere; line-height:1.5; }
+.duplicate-score { align-self:center; white-space:nowrap; font-weight:700; color:#6157ff; }
+.duplicate-reason { grid-column:1/-1; margin:0; color:#64748b; }
+@media(max-width:760px) { .duplicate-pair { grid-template-columns:1fr; } .duplicate-score,.duplicate-reason { grid-column:1; } }
+</style>
+<section class="page-intro"><p class="eyebrow">REVIEW TOGETHER</p><h2>Duplicate review</h2><p>Similarity identifies candidate pairs; it does not prove equivalent meaning.</p></section>
+<section class="panel">
+<form method="post" class="inline-form"><label>Similarity threshold<input type="number" name="threshold" min="0" max="1" step="0.01" value="{{ analysis.semantic_threshold if analysis.semantic_threshold is not none else 0.78 }}"></label><button class="button primary" type="submit">Find candidates</button></form>
+<p class="muted">The score ranges from 0 to 1. Every candidate requires human review.</p>
+</section>
+{% if not analysis.requirements %}
+<div class="empty-state compact"><h3>Analyze requirements first.</h3><p>Submit a requirement set before reviewing duplicates.</p></div>
+{% else %}
+<section class="panel"><h3>Exact duplicates</h3>
+{% if analysis.exact_duplicates %}{% for match in analysis.exact_duplicates %}
+<div class="duplicate-pair"><div class="duplicate-side"><span class="req-id">REQ-{{ "%03d"|format(match.first_id) }}</span><p>{{ match.first_text }}</p></div><div class="duplicate-score">Exact match</div><div class="duplicate-side"><span class="req-id">REQ-{{ "%03d"|format(match.second_id) }}</span><p>{{ match.second_text }}</p></div><small class="duplicate-reason">Exact duplicate after case and surrounding-whitespace normalization.</small></div>
+{% endfor %}{% else %}<p class="muted">No exact duplicates were found.</p>{% endif %}
+</section>
+{% if analysis.semantic_duplicates is none %}
+<div class="empty-state compact"><h3>No semantic review has been run.</h3><p>Run the similarity review above to find candidate pairs.</p></div>
+{% elif analysis.semantic_duplicates %}
+<section class="panel"><h3>Similarity candidates</h3>{% for match in analysis.semantic_duplicates %}
+<div class="duplicate-pair"><div class="duplicate-side"><span class="req-id">REQ-{{ "%03d"|format(match.first_id) }}</span><p>{{ analysis.requirements[match.first_id - 1].text }}</p></div><div class="duplicate-score">{{ "%.3f"|format(match.similarity) }}</div><div class="duplicate-side"><span class="req-id">REQ-{{ "%03d"|format(match.second_id) }}</span><p>{{ analysis.requirements[match.second_id - 1].text }}</p></div><strong class="duplicate-reason">{{ match.decision }}</strong><small class="duplicate-reason">{{ match.reason }}</small></div>
+{% endfor %}</section>
+{% else %}<div class="empty-state compact"><h3>No similarity candidates found.</h3><p>No pairs met the selected threshold.</p></div>{% endif %}
+{% endif %}
+{% endblock %}

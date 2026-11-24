@@ -1,0 +1,6 @@
+requirement_id,text,category_label,ambiguity_label,duplicate_group,conflict_label
+EX-001,The system must respond within 2 seconds,Performance,0,,0
+EX-002,The system must be fast,Performance,1,,0
+EX-003,Admin can create a user account,Functional,0,,0
+EX-004,The system must allow password reset,Security,0,,1
+EX-005,The system must prevent password reset,Security,0,,1

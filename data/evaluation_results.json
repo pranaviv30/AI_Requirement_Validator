@@ -1,0 +1,290 @@
+{
+  "evaluation_timestamp": "2026-11-24T14:13:12.283086+00:00",
+  "semantic_duplicate_evaluation": {
+    "optimal_threshold": 0.7,
+    "best_train_f1": 0.7813,
+    "test_performance": {
+      "precision": 0.7,
+      "recall": 0.875,
+      "f1": 0.7778,
+      "accuracy": 0.8095,
+      "tp": 14,
+      "fp": 6,
+      "fn": 2,
+      "tn": 20,
+      "confusion_matrix": [
+        [
+          20,
+          6
+        ],
+        [
+          2,
+          14
+        ]
+      ],
+      "support": 42
+    },
+    "sweep_curve": [
+      {
+        "threshold": 0.7,
+        "train_precision": 0.7143,
+        "train_recall": 0.8621,
+        "train_f1": 0.7813,
+        "test_precision": 0.7,
+        "test_recall": 0.875,
+        "test_f1": 0.7778
+      },
+      {
+        "threshold": 0.72,
+        "train_precision": 0.7059,
+        "train_recall": 0.8276,
+        "train_f1": 0.7619,
+        "test_precision": 0.7,
+        "test_recall": 0.875,
+        "test_f1": 0.7778
+      },
+      {
+        "threshold": 0.74,
+        "train_precision": 0.6667,
+        "train_recall": 0.6897,
+        "train_f1": 0.678,
+        "test_precision": 0.6667,
+        "test_recall": 0.75,
+        "test_f1": 0.7059
+      },
+      {
+        "threshold": 0.76,
+        "train_precision": 0.6552,
+        "train_recall": 0.6552,
+        "train_f1": 0.6552,
+        "test_precision": 0.625,
+        "test_recall": 0.625,
+        "test_f1": 0.625
+      },
+      {
+        "threshold": 0.78,
+        "train_precision": 0.6,
+        "train_recall": 0.5172,
+        "train_f1": 0.5555,
+        "test_precision": 0.6,
+        "test_recall": 0.5625,
+        "test_f1": 0.5806
+      },
+      {
+        "threshold": 0.8,
+        "train_precision": 0.5455,
+        "train_recall": 0.4138,
+        "train_f1": 0.4706,
+        "test_precision": 0.5385,
+        "test_recall": 0.4375,
+        "test_f1": 0.4828
+      },
+      {
+        "threshold": 0.82,
+        "train_precision": 0.5,
+        "train_recall": 0.3103,
+        "train_f1": 0.3829,
+        "test_precision": 0.4545,
+        "test_recall": 0.3125,
+        "test_f1": 0.3704
+      },
+      {
+        "threshold": 0.84,
+        "train_precision": 0.4,
+        "train_recall": 0.2069,
+        "train_f1": 0.2727,
+        "test_precision": 0.5,
+        "test_recall": 0.25,
+        "test_f1": 0.3333
+      },
+      {
+        "threshold": 0.86,
+        "train_precision": 0.25,
+        "train_recall": 0.1034,
+        "train_f1": 0.1463,
+        "test_precision": 0.3333,
+        "test_recall": 0.125,
+        "test_f1": 0.1818
+      },
+      {
+        "threshold": 0.88,
+        "train_precision": 0.25,
+        "train_recall": 0.1034,
+        "train_f1": 0.1463,
+        "test_precision": 0.2,
+        "test_recall": 0.0625,
+        "test_f1": 0.0952
+      },
+      {
+        "threshold": 0.9,
+        "train_precision": 0.1111,
+        "train_recall": 0.0345,
+        "train_f1": 0.0527,
+        "test_precision": 0.0,
+        "test_recall": 0.0,
+        "test_f1": 0.0
+      },
+      {
+        "threshold": 0.92,
+        "train_precision": 0.1667,
+        "train_recall": 0.0345,
+        "train_f1": 0.0572,
+        "test_precision": 0.0,
+        "test_recall": 0.0,
+        "test_f1": 0.0
+      },
+      {
+        "threshold": 0.94,
+        "train_precision": 0.25,
+        "train_recall": 0.0345,
+        "train_f1": 0.0606,
+        "test_precision": 0.0,
+        "test_recall": 0.0,
+        "test_f1": 0.0
+      }
+    ],
+    "total_pairs": 105,
+    "train_count": 63,
+    "test_count": 42
+  },
+  "requirement_validation_evaluation": {
+    "ambiguity_detection": {
+      "precision": 0.4074,
+      "recall": 0.5641,
+      "f1": 0.4731,
+      "accuracy": 0.7667,
+      "tp": 22,
+      "fp": 32,
+      "fn": 17,
+      "tn": 139,
+      "confusion_matrix": [
+        [
+          139,
+          32
+        ],
+        [
+          17,
+          22
+        ]
+      ],
+      "support": 210
+    },
+    "category_classification": {
+      "labels": [
+        "Functional",
+        "General",
+        "Maintainability",
+        "Performance",
+        "Portability",
+        "Reliability",
+        "Scalability",
+        "Security",
+        "Usability"
+      ],
+      "confusion_matrix": {
+        "Functional": {
+          "Functional": 62,
+          "General": 3,
+          "Maintainability": 0,
+          "Performance": 2,
+          "Portability": 0,
+          "Reliability": 2,
+          "Scalability": 0,
+          "Security": 1,
+          "Usability": 0
+        },
+        "General": {
+          "Functional": 0,
+          "General": 0,
+          "Maintainability": 0,
+          "Performance": 0,
+          "Portability": 0,
+          "Reliability": 0,
+          "Scalability": 0,
+          "Security": 0,
+          "Usability": 0
+        },
+        "Maintainability": {
+          "Functional": 14,
+          "General": 2,
+          "Maintainability": 0,
+          "Performance": 1,
+          "Portability": 0,
+          "Reliability": 0,
+          "Scalability": 0,
+          "Security": 0,
+          "Usability": 0
+        },
+        "Performance": {
+          "Functional": 9,
+          "General": 1,
+          "Maintainability": 0,
+          "Performance": 19,
+          "Portability": 0,
+          "Reliability": 0,
+          "Scalability": 2,
+          "Security": 0,
+          "Usability": 0
+        },
+        "Portability": {
+          "Functional": 8,
+          "General": 2,
+          "Maintainability": 0,
+          "Performance": 0,
+          "Portability": 0,
+          "Reliability": 0,
+          "Scalability": 0,
+          "Security": 0,
+          "Usability": 1
+        },
+        "Reliability": {
+          "Functional": 11,
+          "General": 1,
+          "Maintainability": 0,
+          "Performance": 4,
+          "Portability": 0,
+          "Reliability": 5,
+          "Scalability": 0,
+          "Security": 1,
+          "Usability": 0
+        },
+        "Scalability": {
+          "Functional": 0,
+          "General": 0,
+          "Maintainability": 0,
+          "Performance": 0,
+          "Portability": 0,
+          "Reliability": 0,
+          "Scalability": 0,
+          "Security": 0,
+          "Usability": 0
+        },
+        "Security": {
+          "Functional": 16,
+          "General": 2,
+          "Maintainability": 0,
+          "Performance": 0,
+          "Portability": 0,
+          "Reliability": 0,
+          "Scalability": 2,
+          "Security": 14,
+          "Usability": 0
+        },
+        "Usability": {
+          "Functional": 17,
+          "General": 3,
+          "Maintainability": 0,
+          "Performance": 0,
+          "Portability": 0,
+          "Reliability": 0,
+          "Scalability": 0,
+          "Security": 1,
+          "Usability": 4
+        }
+      },
+      "accuracy": 0.4952,
+      "support": 210
+    },
+    "total_requirements": 210
+  }
+}

@@ -1,0 +1,7 @@
+pair_id,first_text,second_text,expected_duplicate
+1,Student can view attendance records.,Students are able to see attendance records.,1
+2,The student can log in.,The student cannot log in.,0
+3,The system expires passwords after 30 days.,The system expires passwords after 90 days.,0
+4,The student can submit an assignment.,The faculty member can submit an assignment.,0
+5,The system can create a profile.,The system can create a profile.,1
+6,The system shall respond within 2 seconds.,The system shall respond within 5 seconds.,0

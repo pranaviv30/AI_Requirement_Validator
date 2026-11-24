@@ -1,0 +1,57 @@
+# ReqVerify Scoring Configuration
+dimensions:
+  clarity:
+    weight: 0.20
+    name: "Clarity"
+    description: "Evaluates unambiguous, precise terminology and absence of placeholders."
+    rules: ["AMB-01", "AMB-02", "AMB-03", "TBD-01"]
+  completeness:
+    weight: 0.25
+    name: "Completeness"
+    description: "Verifies actor, action, object, and condition presence."
+    rules: ["COM-01", "COM-02", "COM-03", "COM-04"]
+  testability:
+    weight: 0.20
+    name: "Testability"
+    description: "Checks measurability, metric bounds, and observable verification outcomes."
+    rules: ["TST-01", "TST-02"]
+  atomicity:
+    weight: 0.10
+    name: "Atomicity"
+    description: "Ensures single-action focus within concise word constraints."
+    rules: ["ATO-01", "ATO-02"]
+  uniqueness:
+    weight: 0.10
+    name: "Uniqueness"
+    description: "Measures absence of exact and semantic requirement redundancies."
+    rules: ["DUP-EXACT", "DUP-SEMANTIC"]
+  consistency:
+    weight: 0.15
+    name: "Consistency"
+    description: "Detects absence of specification contradictions and conflicting constraints."
+    rules: ["CNF-RULE", "CNF-NLI"]
+
+penalties:
+  AMB-01: 15  # Ambiguous terms
+  AMB-02: 5   # Weak modals
+  AMB-03: 10  # Unresolved pronouns
+  TBD-01: 20  # Placeholders (TBD, TODO, etc.)
+  COM-01: 20  # Missing Actor
+  COM-02: 25  # Missing Action
+  COM-03: 15  # Missing Object
+  COM-04: 10  # Incomplete Acceptance Criteria
+  TST-01: 20  # Unmeasurable NFR
+  TST-02: 10  # Missing observable outcome
+  ATO-01: 20  # Multiple Actions
+  ATO-02: 10  # Word Limit exceeded
+  DUP-EXACT: 40     # Exact duplicate pair
+  DUP-SEMANTIC: 25  # Accepted semantic duplicate pair
+  CNF-NLI: 35       # NLI-confirmed conflict
+  CNF-RULE: 30      # Rule-only conflict
+
+grades:
+  A: 90.0
+  B: 80.0
+  C: 70.0
+  D: 60.0
+  F: 0.0
