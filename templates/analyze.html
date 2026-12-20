@@ -8,7 +8,7 @@
 <div id="analysis-progress-panel" class="panel progress-panel {% if not active_job_id %}hidden{% endif %}" {% if active_job_id %}data-job-id="{{ active_job_id }}"{% endif %}>
     <div class="progress-header">
         <strong>Analysis in progress</strong>
-        <span class="job-status-text">{% if models_status and not models_status.core_ready %}Analysis in progress. Preparing workspace.{% else %}Analyzing...{% endif %}</span>
+        <span class="job-status-text">{% if models_status and not models_status.core_ready %}Loading AI models...{% else %}Analyzing...{% endif %}</span>
     </div>
     <div class="progress-track">
         <div class="job-progress-bar" style="width: 15%;"></div>

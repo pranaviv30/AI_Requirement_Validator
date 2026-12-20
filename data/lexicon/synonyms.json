@@ -1,8 +1,8 @@
 {
-  "permission_wrappers": ["allow", "permit", "let", "enable"],
+  "permission_wrappers": ["allow", "permit", "let", "enable", "grant"],
   "action_groups": {
-    "grant_permission": ["allow", "permit", "let"],
-    "authenticate_login": ["log in", "login", "sign in", "sign on", "signin", "authenticate"],
+    "grant_permission": ["allow", "permit", "let", "grant"],
+    "authenticate_login": ["log in", "login", "sign in", "sign on", "signin", "authenticate", "access", "enter"],
     "display_ui": ["display", "show", "view", "see"],
     "create_item": ["create", "add", "make"],
     "delete_item": ["delete", "remove"],

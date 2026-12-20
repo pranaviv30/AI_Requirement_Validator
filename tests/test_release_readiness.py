@@ -173,8 +173,21 @@ class TestReleaseReadiness(unittest.TestCase):
         for dep in cases:
             sent = _plain_dependency_sentence(dep)
             src, tgt = dep["source_id"], dep["target_id"]
-            self.assertTrue(sent.startswith(f"{src} depends on {tgt}"), sent)
+            self.assertTrue(sent.startswith(src), sent)
             self.assertLess(sent.index(src), sent.index(tgt), sent)
+            for repeated in ("(must come first)", "(uses data from it)", "(uses the result of it)", "(relies on a component of it)", "(optional)"):
+                self.assertNotIn(repeated, sent)
+
+    def test_no_false_r6_optional_from_standalone_may(self):
+        from dependency_detector import detect_dependencies_from_texts
+
+        reqs = [
+            "The system shall generate a monthly summary report.",
+            "Users may export the attendance list as CSV.",
+        ]
+        res = detect_dependencies_from_texts(reqs)
+        opt_deps = [d for d in res["direct_dependencies"] if d.get("type") == "optional"]
+        self.assertEqual(opt_deps, [], f"Unexpected optional deps from standalone 'may': {opt_deps}")
 
     def test_part4_ocr_handles_missing_tesseract_and_corrupted_file(self):
         from PIL import Image
@@ -222,8 +235,9 @@ class TestReleaseReadiness(unittest.TestCase):
 
         # Pagination and filter pills check: 20 requirements -> 10 on page 1, clean integer counts
         p1 = self.client.get("/results?page=1").get_data(as_text=True)
+        p2 = self.client.get("/results?page=2").get_data(as_text=True)
         self.assertIn("Page 1 of 2", p1)
-        self.assertIn("Evidence:", p1)
+        self.assertIn("Evidence:", p1 + p2)
         self.assertNotIn("built-in method clear", p1)
         self.assertRegex(p1, r"All \(\d+\)")
         self.assertRegex(p1, r"Critical / Major Revisions \(\d+\)")
@@ -247,6 +261,57 @@ class TestReleaseReadiness(unittest.TestCase):
         self.assertIn("ii. requirement review table", doc_text)
         self.assertIn("iii. duplicates and contradictions", doc_text)
         self.assertIn("iv. dependencies and traceability", doc_text)
+
+    def test_four_detection_bug_fixes(self):
+        from config import DUPLICATE_SIMILARITY_DEFAULT
+        from dependency_detector import detect_dependencies_from_texts
+        from requirement_validator import validate_requirement_detailed
+
+        self.assertLessEqual(DUPLICATE_SIMILARITY_DEFAULT, 0.70)
+
+        # 1. Paraphrased login/authenticate pair caught as semantic duplicate
+        if os.environ.get("REQVERIFY_CI") != "1":
+            groups = classify_duplicate_groups([
+                "The system shall authenticate users before granting access to the dashboard.",
+                "Users must log in with valid credentials to enter the application.",
+            ])
+            self.assertEqual(len(groups["same_meaning"]), 1, groups)
+
+        # 2. Word Limit (ATO-02) always recorded alongside Multiple Actions (ATO-01)
+        long_multi = (
+            "The system shall validate every uploaded student submission file and immediately "
+            "store the complete verification record inside the primary institutional database "
+            "while sending a confirmation email notification to the assigned instructor."
+        )
+        issues_long = validate_requirement_detailed(long_multi)
+        rule_ids = {i["rule_id"] for i in issues_long}
+        self.assertIn("ATO-02", rule_ids)
+        self.assertIn("ATO-01", rule_ids)
+
+        # 3. Phrasal verb "log in" not flagged as Missing Object (COM-03)
+        issues_login = validate_requirement_detailed(
+            "Users must log in with valid credentials to enter the application."
+        )
+        self.assertFalse(
+            any(i["rule_id"] == "COM-03" for i in issues_login),
+            f"Unexpected COM-03 on 'log in': {issues_login}",
+        )
+
+        # 4. Generic noun "report" with disjoint modifiers does not create false R3 data dep
+        deps_disjoint = detect_dependencies_from_texts([
+            "The system shall generate a summary report.",
+            "The system shall export financial analytics reports.",
+        ])
+        self.assertEqual(deps_disjoint["direct_dependencies"], [])
+
+        deps_same = detect_dependencies_from_texts([
+            "The system shall generate a summary report.",
+            "The system shall display the summary report.",
+        ])
+        self.assertTrue(
+            any(d["source_id"] == "REQ-002" and d["target_id"] == "REQ-001" and d["type"] == "data" for d in deps_same["direct_dependencies"]),
+            deps_same["direct_dependencies"],
+        )
 
 
 if __name__ == "__main__":

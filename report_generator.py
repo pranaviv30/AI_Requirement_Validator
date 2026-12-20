@@ -268,11 +268,8 @@ def build_report_context(
         "review_rows": review_rows,
         "duplicates": duplicates_list,
         "conflicts": conflicts_list,
-        "duplicates_empty_text": (
-            f"No duplicates found. Checked {pairs_checked} pairs. "
-            f"Meaning threshold {meaning_threshold:.2f}."
-        ),
-        "conflicts_empty_text": f"No contradictions found. Checked {pairs_checked} pairs.",
+        "duplicates_empty_text": "No duplicate requirements were found.",
+        "conflicts_empty_text": "No contradictions found.",
         "dep_rows": dep_rows,
         "dependency_sentences": dep_sentences,
         "top_impact": top_impact,

@@ -36,6 +36,7 @@ class DependencyFeatures:
     produced_objects: List[str] = field(default_factory=list)
     produced_by_verb: Dict[str, str] = field(default_factory=dict)
     consumed_objects: List[str] = field(default_factory=list)
+    object_modifiers: Dict[str, Set[str]] = field(default_factory=dict)
     technical_terms: List[str] = field(default_factory=list)
     provided_technical_terms: List[str] = field(default_factory=list)
     optional_clauses: List[Dict[str, Any]] = field(default_factory=list)
@@ -249,6 +250,18 @@ def extract_requirement_features(
     produced_objects: List[str] = []
     produced_by_verb: Dict[str, str] = {}
     consumed_objects: List[str] = []
+    object_modifiers: Dict[str, Set[str]] = {}
+    for tok in doc:
+        if tok.pos_ in {"NOUN", "PROPN"}:
+            head_l = _norm_lemma(tok)
+            if head_l and head_l not in measure_units:
+                mods = {
+                    _norm_lemma(c)
+                    for c in tok.children
+                    if c.dep_ in {"compound", "amod"} and _norm_lemma(c)
+                }
+                if mods:
+                    object_modifiers.setdefault(head_l, set()).update(mods)
     for tok in doc:
         if tok.pos_ != "VERB":
             continue
@@ -329,6 +342,7 @@ def extract_requirement_features(
         produced_objects=produced_objects,
         produced_by_verb=produced_by_verb,
         consumed_objects=consumed_objects,
+        object_modifiers=object_modifiers,
         technical_terms=tech_terms,
         provided_technical_terms=provided_tech_terms,
         optional_clauses=optional_clauses,
@@ -461,6 +475,11 @@ def detect_dependencies(
                 if obj not in measure_units
                 and obj in b.produced_objects
                 and b.produced_by_verb.get(obj) in produce_verbs
+                and not (
+                    a.object_modifiers.get(obj)
+                    and b.object_modifiers.get(obj)
+                    and a.object_modifiers[obj].isdisjoint(b.object_modifiers[obj])
+                )
             ]
             if shared_data:
                 _add_dep(

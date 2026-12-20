@@ -14,7 +14,7 @@ from analysis_service import add_semantic_duplicates, analyze_requirements
 from conflict_detector import detailed_conflict_detection_with_meta
 from config import DUPLICATE_SIMILARITY_DEFAULT
 from database import Analysis, ConflictPair, DuplicatePair, Job, SessionLocal, save_analysis_to_db
-from nlp_loader import get_models_status
+from nlp_loader import ensure_warmup_started, get_models_status
 from quality_scorer import score_breakdown
 from traceability_service import sync_automatic_trace_links
 
@@ -33,8 +33,9 @@ def is_nli_pending(analysis_id: Optional[int]) -> bool:
         return analysis_id in _PENDING_NLI_ANALYSES
 
 
-def _wait_for_core_models(job_id: str, max_wait_seconds: float = 180.0) -> None:
+def _wait_for_core_models(job_id: str, max_wait_seconds: float = 300.0) -> None:
     """Wait until spaCy + embedding models are ready, updating job stage with real elapsed/estimate."""
+    ensure_warmup_started()
     deadline = time.time() + max_wait_seconds
     while True:
         st = get_models_status()
@@ -43,12 +44,13 @@ def _wait_for_core_models(job_id: str, max_wait_seconds: float = 180.0) -> None:
         if st.get("error"):
             raise RuntimeError(f"Model initialization failed: {st['error']}")
         if time.time() >= deadline:
-            raise RuntimeError("Timed out waiting to start analysis.")
+            LOGGER.warning("Model warm-up still running after %.0fs; continuing with lazy load.", max_wait_seconds)
+            return
         db = SessionLocal()
         try:
             job = db.get(Job, job_id)
             if job:
-                job.stage = "Analysis in progress. Waiting for models to finish loading."
+                job.stage = "Loading AI models..."
                 job.progress = 5
                 db.commit()
         except Exception:

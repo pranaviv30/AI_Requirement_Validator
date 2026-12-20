@@ -431,26 +431,23 @@ def _plain_dependency_sentence(dep: Dict[str, Any], is_direct: bool = True) -> s
     raw_ev = (dep.get("evidence") or "").strip()
 
     if dtype == "data":
-        data_phrase = ev_s or raw_ev or "shared data"
+        data_phrase = ev_s or raw_ev or "data"
         if "consumes " in data_phrase:
             import re as _re
             m = _re.search(r"consumes '([^']+)'", data_phrase)
             if m:
                 data_phrase = m.group(1)
-        return f"{src} depends on {tgt} (uses data from it): {src} needs {data_phrase} that {tgt} produces."
+        return f"{src} uses the {data_phrase} created by {tgt}."
     if dtype == "functional":
-        return f"{src} depends on {tgt} (uses the result of it): {src} uses the result that {tgt} provides."
+        return f"{src} uses the result of {tgt}."
     if dtype == "technical":
         comp = ev_s or raw_ev or "a shared component"
-        return f"{src} depends on {tgt} (relies on a component of it): {src} relies on {comp} that {tgt} provides."
+        return f"{src} relies on {comp} provided by {tgt}."
     if dtype == "optional":
-        return f"{src} depends on {tgt} (optional): {src} can use {tgt} if it is available."
+        return f"{src} can optionally use {tgt} if it is available."
 
     # mandatory ("must come first"): tgt must be completed before src
-    reason = ev_s or raw_ev or f"{tgt} is required"
-    if "->" in reason:
-        reason = reason.split("->", 1)[0].strip().strip("'\"")
-    return f"{src} depends on {tgt} (must come first): {tgt} must be completed before {src} can happen ({reason})."
+    return f"{src} can only happen after {tgt} is completed."
 
 
 def _format_cell_methods(dep: Dict[str, Any]) -> str:

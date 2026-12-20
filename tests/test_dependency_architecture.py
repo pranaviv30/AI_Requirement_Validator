@@ -128,7 +128,11 @@ class TestDependencyArchitecture(unittest.TestCase):
         self.assertTrue(
             any(m.get("method") == "test" for d in merged2["direct_dependencies"] for m in (d.get("methods") or []))
         )
-        self.assertIn("alpha", mat2["rows"][0]["cells"][1][2])
+        self.assertTrue(
+            any(d.get("evidence_source") == "alpha" for d in merged2["direct_dependencies"])
+        )
+        self.assertIn("REQ-001", mat2["rows"][0]["cells"][1][2])
+        self.assertIn("REQ-002", mat2["rows"][0]["cells"][1][2])
         self.assertEqual(base_matrix["rows"][1]["cells"][0][0], mat2["rows"][1]["cells"][0][0])
 
     def test_failing_detector_does_not_stop_others(self):

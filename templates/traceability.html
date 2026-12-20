@@ -36,7 +36,7 @@
 
 <section class="page-intro">
     <h2>Traceability &amp; Dependencies</h2>
-    <p>Directed dependencies between requirements. Rows show the requirement being implemented; columns show the requirement it depends on.</p>
+    <p>How requirements depend on each other.</p>
 </section>
 
 {% if metrics.total_requirements == 0 %}
@@ -74,7 +74,7 @@
         <table class="nxn-table">
             <thead>
                 <tr>
-                    <th>Implements \ Depends on</th>
+                    <th>Requirement \ Needs</th>
                     {% for col_id in metrics.nxn_matrix.ids %}
                     <th>{{ col_id }}</th>
                     {% endfor %}

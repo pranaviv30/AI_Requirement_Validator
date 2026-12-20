@@ -31,8 +31,8 @@
 {% endif %}
 
 <section class="panel">
-    <p class="muted" style="margin:0 0 12px;">Checked {{ pair_count }} pairs &middot; method: Semantic similarity + meaning check &middot; threshold {{ "%.2f"|format(config_default_threshold) }}</p>
-    <h3>Same meaning ({{ combined_dups|length }})</h3>
+    <p class="muted" style="margin:0 0 12px;">Requirements that say the same thing.</p>
+    <h3>Duplicate requirements ({{ combined_dups|length }})</h3>
     {% if combined_dups %}
         {% for match in combined_dups %}
         {% set first_id = match.first_req_id or ("REQ-%03d"|format(match.first_id)) %}
@@ -63,28 +63,9 @@
         </div>
         {% endfor %}
     {% else %}
-        <p class="muted">No duplicate requirements were found. Checked {{ pair_count }} pairs of requirements.</p>
+        <p class="muted">No duplicate requirements were found.</p>
     {% endif %}
 </section>
-
-{% set near_matches = groups.get('near_matches') or [] %}
-{% if near_matches %}
-<section class="panel" style="margin-top:16px;">
-    <h3>Top near-match pairs below threshold</h3>
-    <div style="display:flex; flex-direction:column; gap:10px;">
-        {% for nm in near_matches[:3] %}
-        <div style="padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-2);">
-            <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:6px;">
-                <span><span class="req-id">{{ nm.first_req_id }}</span> &harr; <span class="req-id">{{ nm.second_req_id }}</span></span>
-                <span class="tag">Similarity: {{ "%.2f"|format(nm.similarity) }}</span>
-            </div>
-            <p style="margin:0 0 4px;">{{ nm.first_text }}</p>
-            <p style="margin:0;" class="muted">{{ nm.second_text }}</p>
-        </div>
-        {% endfor %}
-    </div>
-</section>
-{% endif %}
 
 {% set removed_list = analysis.removed_duplicates or [] %}
 <details class="panel" style="margin-top:16px;">

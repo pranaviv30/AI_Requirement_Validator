@@ -979,7 +979,65 @@ def evaluation():
     )
 
 
+def free_port(port: int = 5000, wait_seconds: float = 2.0) -> None:
+    """Terminate any existing process listening on `port` (excluding current PID) and wait until free."""
+    import signal
+    import socket
+    import subprocess
+    import time
+
+    my_pid = os.getpid()
+    pids: set[int] = set()
+    try:
+        if os.name == "nt":
+            out = subprocess.check_output(["netstat", "-ano", "-p", "TCP"], text=True, stderr=subprocess.DEVNULL)
+            suffix = f":{port}"
+            for line in out.splitlines():
+                parts = line.split()
+                if len(parts) >= 5 and parts[3].upper() == "LISTENING" and parts[1].endswith(suffix):
+                    try:
+                        pid = int(parts[4])
+                        if pid > 0 and pid != my_pid:
+                            pids.add(pid)
+                    except ValueError:
+                        pass
+        else:
+            out = subprocess.check_output(["lsof", "-ti", f"tcp:{port}", "-sTCP:LISTEN"], text=True, stderr=subprocess.DEVNULL)
+            for tok in out.split():
+                try:
+                    pid = int(tok)
+                    if pid > 0 and pid != my_pid:
+                        pids.add(pid)
+                except ValueError:
+                    pass
+    except Exception:
+        pass
+
+    for pid in pids:
+        try:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True, check=False)
+            else:
+                os.kill(pid, signal.SIGTERM)
+        except Exception:
+            pass
+
+    if pids:
+        deadline = time.time() + wait_seconds
+        while time.time() < deadline:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.settimeout(0.2)
+                if sock.connect_ex(("127.0.0.1", port)) != 0:
+                    break
+            time.sleep(0.1)
+
+
 if __name__ == "__main__":
+    port = int(os.environ.get("REQVERIFY_PORT", "5000"))
+    if os.environ.get("WERKZEUG_RUN_MAIN") != "true":
+        free_port(port)
     app.run(
-        debug=os.environ.get("FLASK_DEBUG") == "1"
+        host=os.environ.get("REQVERIFY_HOST", "127.0.0.1"),
+        port=port,
+        debug=os.environ.get("FLASK_DEBUG") == "1",
     )

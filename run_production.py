@@ -12,7 +12,7 @@ import urllib.request
 import webbrowser
 
 os.environ.setdefault("REQVERIFY_SKIP_WARMUP", "1")
-from app import app, compute_code_hash
+from app import app, compute_code_hash, free_port
 from database import init_db
 from nlp_loader import warmup_models
 
@@ -75,6 +75,8 @@ def main():
     parser.add_argument("--threads", type=int, default=int(os.environ.get("REQVERIFY_THREADS", "4")))
     parser.add_argument("--open-browser", action="store_true", help="Open browser once /health core_ready is True")
     args = parser.parse_args()
+
+    free_port(args.port)
 
     code_hash, file_count = compute_code_hash()
     print("Starting. Please wait.", flush=True)

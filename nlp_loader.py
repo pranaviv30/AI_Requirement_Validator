@@ -18,6 +18,7 @@ os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["TRANSFORMERS_OFFLINE"] = "1"
 
 _LOAD_LOCK = threading.Lock()
+_WARMUP_STARTED = False
 _START_TIME = time.time()
 _MODEL_LOAD_STATE = {
     "loaded": False,
@@ -161,9 +162,21 @@ def get_nli_model(model_name: str = "cross-encoder/nli-deberta-v3-base"):
         return None
 
 
+def ensure_warmup_started() -> None:
+    """Start background model warm-up once if it has not been started yet."""
+    global _WARMUP_STARTED
+    with _LOAD_LOCK:
+        if _WARMUP_STARTED or _MODEL_LOAD_STATE["core_ready"]:
+            return
+        _WARMUP_STARTED = True
+    threading.Thread(target=warmup_models, daemon=True, name="reqverify_warmup").start()
+
+
 def warmup_models() -> None:
     """Pre-warm spaCy and embedding models first (core_ready), then NLI in background."""
+    global _WARMUP_STARTED
     with _LOAD_LOCK:
+        _WARMUP_STARTED = True
         _MODEL_LOAD_STATE["started_at"] = time.time()
 
     t_start = time.perf_counter()

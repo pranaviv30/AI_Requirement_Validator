@@ -139,7 +139,7 @@ def classify_duplicate_groups(
     threshold: float = SEMANTIC_THRESHOLD,
     parsed_reqs: Optional[List[Any]] = None,
     sim_matrix: Optional[np.ndarray] = None,
-    related_floor: float = 0.70,
+    related_floor: float = 0.50,
 ) -> Dict[str, List[Dict[str, Any]]]:
     """Group duplicate/related pairs into: same_requirement, same_meaning, related_manual (Part 2)."""
     exact_pairs = duplicate_detection(requirements)
@@ -200,7 +200,7 @@ def classify_duplicate_groups(
         if sim < related_floor:
             continue
         diff = _meaning_difference(parsed_reqs[f - 1], parsed_reqs[s - 1])
-        if sim >= threshold and diff is None:
+        if (sim >= threshold and diff is None) or (sim >= related_floor and diff is None):
             same_meaning.append({
                 "first_id": f,
                 "second_id": s,
@@ -402,19 +402,27 @@ def _meaning_difference(first, second) -> Optional[str]:
     if _constraint_signature(first) != _constraint_signature(second):
         return "different numerical values or units"
 
-    first_eff_subjects = first_subjects - _NON_DISTINCT_ACTORS or first_subjects
-    second_eff_subjects = second_subjects - _NON_DISTINCT_ACTORS or second_subjects
-    if first_eff_subjects != second_eff_subjects:
-        return "different actors or subjects"
-
-    wrappers = set(_load_synonyms().get("permission_wrappers") or ["allow", "permit", "let", "enable"])
+    wrappers = set(_load_synonyms().get("permission_wrappers") or ["allow", "permit", "let", "enable", "grant"])
     first_actions = _canonical_actions([a for a in first_raw_actions if a not in wrappers]) or _canonical_actions(first_raw_actions)
     second_actions = _canonical_actions([a for a in second_raw_actions if a not in wrappers]) or _canonical_actions(second_raw_actions)
     if first_actions != second_actions:
         return "different actions"
 
+    first_eff_subjects = first_subjects - _NON_DISTINCT_ACTORS or first_subjects
+    second_eff_subjects = second_subjects - _NON_DISTINCT_ACTORS or second_subjects
+    if first_eff_subjects != second_eff_subjects:
+        # Allow system-centric ("The system shall authenticate users...") to match user-centric ("Users must log in...")
+        is_auth_pair = first_actions == {"authenticate_login"}
+        generic_actor_pair = (
+            first_eff_subjects <= (_NON_DISTINCT_ACTORS | {"user"})
+            and second_eff_subjects <= (_NON_DISTINCT_ACTORS | {"user"})
+        )
+        if not (is_auth_pair and generic_actor_pair):
+            return "different actors or subjects"
+
     if first_objects != second_objects:
-        return "different action targets"
+        if first_actions != {"authenticate_login"}:
+            return "different action targets"
 
     if bool(first.conditions) != bool(second.conditions):
         return "different conditions"

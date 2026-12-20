@@ -240,10 +240,26 @@ def validate_requirement_detailed(text, parsed=None):
     # COM-03: Missing Object
     effective_root = _unwrap_infinitive(root) if root is not None else None
     check_root = effective_root if effective_root is not None else root
+    phrasal_parts = (
+        [
+            f"{check_root.lemma_.casefold()} {c.text.casefold()}"
+            for c in check_root.children
+            if c.dep_ in {"prt", "prep", "advmod"} and c.text.casefold() in {"in", "out", "on"}
+        ]
+        if check_root is not None
+        else []
+    )
+    is_optional_obj = (
+        check_root is not None
+        and (
+            check_root.lemma_.casefold() in OPTIONAL_OBJECT_VERBS
+            or any(p in OPTIONAL_OBJECT_VERBS for p in phrasal_parts)
+        )
+    )
     if (
         not copula_adj_only
         and check_root
-        and check_root.lemma_.casefold() not in OPTIONAL_OBJECT_VERBS
+        and not is_optional_obj
         and check_root.lemma_.casefold() != "be"
     ):
         has_object = any(

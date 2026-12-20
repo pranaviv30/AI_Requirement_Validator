@@ -6,7 +6,7 @@
 </section>
 
 <p class="muted" style="margin:0 0 12px;">
-    Checked {{ pair_count }} pairs &middot; rules applied: {{ (conflict_rules or ['exact-trigger numbers', 'modal polarity', 'allow vs prevent']) | join(', ') }} &middot; threshold {{ "%.2f"|format(conflict_threshold or 0.70) }}
+    Requirements that contradict each other.
 </p>
 
 {% if nli_pending %}

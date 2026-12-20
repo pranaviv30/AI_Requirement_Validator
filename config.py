@@ -18,7 +18,7 @@ _APP_CFG = _load_app_config()
 
 MAX_REQUIREMENTS = 1000
 MAX_WORDS = 30
-DUPLICATE_SIMILARITY_DEFAULT = float(_APP_CFG.get("DUPLICATE_SIMILARITY_DEFAULT", 0.78))
+DUPLICATE_SIMILARITY_DEFAULT = float(_APP_CFG.get("DUPLICATE_SIMILARITY_DEFAULT", 0.68))
 SEMANTIC_THRESHOLD = DUPLICATE_SIMILARITY_DEFAULT
 SEMANTIC_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 NLI_MODEL_NAME = "cross-encoder/nli-deberta-v3-base"
@@ -122,7 +122,9 @@ NON_FUNCTIONAL_KEYWORDS = {
 }
 
 OPTIONAL_OBJECT_VERBS = {
-    "login", "logout", "register", "start", "stop", "arrive",
+    "login", "log in", "signin", "sign in", "sign on",
+    "logout", "log out", "signout", "sign out",
+    "register", "start", "stop", "arrive",
     "exit", "continue", "begin", "finish", "proceed", "reboot",
 }
 
