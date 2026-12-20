@@ -113,7 +113,7 @@ def _run_background_nli(analysis_id: int, project_id: int, requirements: List[st
             stats["conflict_meta"] = meta
             if updated:
                 scoring = score_breakdown(requirements, conflict_pairs=conflicts)
-                stats["average_score"] = scoring["average_score"]
+                stats["average_score"] = scoring.get("final_score", scoring.get("batch_score", 0.0))
             db_analysis.summary_stats_json = json.dumps(stats)
 
             sync_automatic_trace_links(
