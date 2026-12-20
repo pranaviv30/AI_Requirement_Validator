@@ -82,8 +82,8 @@ def _has_whole_phrase(text: str, phrases) -> bool:
     return False
 
 
-def _extract_permission_actor_and_object(parsed, fallback_text: str) -> Tuple[str, str]:
-    """Extract (actor_lemma, governed_object_head_lemma) for permission conflict checks."""
+def _extract_permission_actor_and_object(parsed, fallback_text: str) -> Tuple[str, str, str]:
+    """Extract (actor_lemma, governed_action, governed_object_head_lemma) for permission conflict checks."""
     if parsed is not None and getattr(parsed, "doc", None) is not None:
         doc = parsed.doc
         root = next((t for t in doc if t.dep_ == "ROOT" and t.pos_ == "VERB"), None)
@@ -100,8 +100,6 @@ def _extract_permission_actor_and_object(parsed, fallback_text: str) -> Tuple[st
                     if pcomp is not None:
                         gov_verb = pcomp
                         break
-            # Governed actor: direct object of wrapper ("prevent instructors from ...")
-            # or subject of the governed verb ("allow instructors to approve ...").
             for child in root.children:
                 if child.dep_ in {"dobj", "obj"} and child.pos_ in {"NOUN", "PROPN", "PRON"}:
                     actor = child.lemma_.casefold()
@@ -161,7 +159,6 @@ def _permission_conflict(first: str, second: str, p1=None, p2=None) -> Optional[
             return None
 
     shared = set(first.split()).intersection(second.split())
-    # Exclude common stopwords
     content_shared = {w for w in shared if len(w) > 3 and w not in {"the", "system", "shall", "must", "user", "that", "this"}}
     if len(content_shared) >= 1 or len(shared) >= 2:
         return (
@@ -204,6 +201,43 @@ def _expiry_conflict(first: str, second: str) -> Optional[Tuple[str, str, str]]:
                 f"{m1.group(0)} versus {m2.group(0)}",
                 "The requirements specify different password-expiry periods.",
             )
+    return None
+
+
+_MIN_LEN_RE = re.compile(
+    r"\b(?:at least|minimum(?: of)?|min\.?)\s+(\d+)\s*characters?\b",
+    re.IGNORECASE,
+)
+
+
+def _password_length_conflict(first: str, second: str) -> Optional[Tuple[str, str, str]]:
+    if "password" in first and "password" in second:
+        m1 = _MIN_LEN_RE.search(first)
+        m2 = _MIN_LEN_RE.search(second)
+        if m1 and m2 and m1.group(1) != m2.group(1):
+            return (
+                "password policy",
+                f"{m1.group(0)} versus {m2.group(0)}",
+                "The requirements specify conflicting minimum password lengths.",
+            )
+    return None
+
+
+def _session_timeout_conflict(first: str, second: str) -> Optional[Tuple[str, str, str]]:
+    timeout_terms = ("log out", "logout", "time out", "timeout", "expire", "inactive")
+    persist_terms = ("indefinitely", "never expire", "never log out", "remain active", "stay logged in")
+
+    t1 = any(t in first for t in timeout_terms) and bool(re.search(r"\b\d+\s*(seconds?|minutes?|hours?)\b", first))
+    p1 = any(t in first for t in persist_terms)
+    t2 = any(t in second for t in timeout_terms) and bool(re.search(r"\b\d+\s*(seconds?|minutes?|hours?)\b", second))
+    p2 = any(t in second for t in persist_terms)
+
+    if (t1 and p2) or (p1 and t2):
+        return (
+            "session timeout",
+            "automatic logout/timeout versus remain active indefinitely",
+            "One requirement logs out/expires inactive sessions after a set time while the other keeps sessions active indefinitely.",
+        )
     return None
 
 
@@ -539,6 +573,8 @@ def detailed_conflict_detection_with_meta(
                 or _polarity_conflict(p1, p2, left, right)
                 or _permission_conflict(left, right, p1=p1, p2=p2)
                 or _auth_conflict(left, right)
+                or _password_length_conflict(left, right)
+                or _session_timeout_conflict(left, right)
                 or _expiry_conflict(left, right)
                 or _enable_conflict(left, right)
                 or _mode_conflict(left, right)
@@ -561,7 +597,7 @@ def detailed_conflict_detection_with_meta(
 
             if enable_nli:
                 cos_sim = float(sim_matrix[first, second]) if sim_matrix is not None else 0.0
-                is_candidate = res is not None or cos_sim >= 0.5
+                is_candidate = res is not None or cos_sim >= 0.35
 
                 if not is_candidate:
                     if parsed_reqs is not None:
