@@ -1,3 +1,9 @@
+---
+title: ReqVerify
+sdk: docker
+app_port: 7860
+---
+
 # ReqVerify
 
 ReqVerify helps product managers, analysts, and engineering teams review software requirements in plain language. It flags unclear wording, detects same-meaning duplicates, highlights contradictions, maps stated dependencies, and exports client-ready Word and print reports.

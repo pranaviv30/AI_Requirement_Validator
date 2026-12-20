@@ -1,0 +1,10 @@
+.venv/
+models/
+reports/
+.git/
+__pycache__/
+*.pyc
+reqverify.db
+reqverify.db-shm
+reqverify.db-wal
+.env
