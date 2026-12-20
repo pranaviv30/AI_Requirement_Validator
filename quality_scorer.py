@@ -1,7 +1,7 @@
-"""Multi-dimensional explainable requirement quality scoring (ISO/IEC 25010 aligned)."""
+"""Transparent per-requirement quality scoring using Table 3.2 penalties."""
 
 from typing import Any, Dict, List, Optional
-from config import PENALTY_WEIGHTS, load_scoring_config
+from config import PENALTY_WEIGHTS, RULE_DEFINITIONS, load_scoring_config
 from conflict_detector import detailed_conflict_detection
 from duplicate_detector import duplicate_detection
 from requirement_validator import validate_requirement_detailed
@@ -19,24 +19,55 @@ def _calculate_grade(score: float) -> str:
     return "F"
 
 
+_CRITICAL_TYPES = {
+    "Missing Actor",
+    "Missing Action",
+    "Missing Object",
+    "Placeholder Term",
+    "Zero Target",
+    "Conflict",
+}
+
+
+def determine_requirement_status(
+    issues: List[Dict[str, Any]],
+    has_conflict: bool = False,
+    is_duplicate: bool = False,
+    score: float = 100.0,
+) -> str:
+    """Determine plain-language status label for a requirement (Part 3a)."""
+    if has_conflict:
+        return "Critical / Major Revisions"
+
+    for iss in issues:
+        if iss.get("issue_type") in _CRITICAL_TYPES:
+            return "Critical / Major Revisions"
+        if "cannot be measured or achieved" in str(iss.get("evidence", "")).lower():
+            return "Critical / Major Revisions"
+
+    if issues or is_duplicate or score < 100.0:
+        return "Minor Improvements"
+
+    return "Compliant / Clear"
+
+
 def score_breakdown(
     requirements: List[str],
     weights: Optional[Dict[str, int]] = None,
     duplicate_pairs: Optional[List[Any]] = None,
     conflict_pairs: Optional[List[Any]] = None,
+    precomputed_issues: Optional[List[List[Dict[str, Any]]]] = None,
+    semantic_pairs: Optional[List[Any]] = None,
 ) -> Dict[str, Any]:
-    """Calculate multi-dimensional quality scores per requirement and mean batch score.
+    """Calculate per-requirement quality scores and mean batch score.
 
-    Dimensions:
-    - Clarity (0.20): AMB-01, AMB-02, AMB-03, TBD-01
-    - Completeness (0.25): COM-01, COM-02, COM-03, COM-04
-    - Testability (0.20): TST-01, TST-02
-    - Atomicity (0.10): ATO-01, ATO-02
-    - Uniqueness (0.10): DUP-EXACT, DUP-SEMANTIC
-    - Consistency (0.15): CNF-RULE, CNF-NLI
+    Formula (Part 0.2):
+    - Requirement score = max(0, 100 - sum of that requirement's penalties)
+    - Batch score = average of the requirement scores
+    - Exact duplicate pair: 4 points charged to the later requirement (higher ID)
+    - Conflict pair: 6 points charged to both requirements in the pair
     """
     config = load_scoring_config()
-    dim_defs = config.get("dimensions", {})
     default_penalties = config.get("penalties", {})
 
     penalty_weights = dict(PENALTY_WEIGHTS)
@@ -53,31 +84,49 @@ def score_breakdown(
     else:
         conflict_pairs = conflict_pairs or []
 
-    # Map duplicates and conflicts to affected requirement IDs (1-indexed)
-    dup_req_ids = set()
+    # Exact duplicates: charge ONLY the later requirement (higher ID)
+    dup_later_ids: Dict[int, int] = {}
     for pair in duplicate_pairs:
+        f_id = s_id = None
         if isinstance(pair, tuple) and len(pair) == 2:
-            dup_req_ids.add(pair[0])
-            dup_req_ids.add(pair[1])
+            f_id, s_id = int(pair[0]), int(pair[1])
         elif hasattr(pair, "first_id") and hasattr(pair, "second_id"):
-            dup_req_ids.add(pair.first_id)
-            dup_req_ids.add(pair.second_id)
+            f_id, s_id = int(pair.first_id), int(pair.second_id)
+        elif isinstance(pair, dict) and "first_id" in pair and "second_id" in pair:
+            f_id, s_id = int(pair["first_id"]), int(pair["second_id"])
+        if f_id and s_id:
+            later = max(f_id, s_id)
+            earlier = min(f_id, s_id)
+            dup_later_ids.setdefault(later, earlier)
 
-    cnf_req_ids = set()
+    # Conflicts: charge BOTH requirements in the pair (unless user rejected)
+    cnf_req_ids: Dict[int, List[Dict[str, Any]]] = {}
     for cnf in conflict_pairs:
+        user_dec = cnf.get("user_decision", "pending") if isinstance(cnf, dict) else getattr(cnf, "user_decision", "pending")
+        if user_dec == "rejected":
+            continue
+        f_id = s_id = None
+        c_type = "rule"
+        c_ev = ""
         if hasattr(cnf, "first_req_id") and hasattr(cnf, "second_req_id"):
+            c_type = getattr(cnf, "conflict_type", "rule")
+            c_ev = getattr(cnf, "evidence", "")
             try:
-                # If first_req_id is like "REQ-001" or int
                 f_id = int(str(cnf.first_req_id).split("-")[-1])
                 s_id = int(str(cnf.second_req_id).split("-")[-1])
-                cnf_req_ids.add(f_id)
-                cnf_req_ids.add(s_id)
             except Exception:
                 pass
+        elif isinstance(cnf, dict):
+            c_type = cnf.get("conflict_type", "rule")
+            c_ev = cnf.get("evidence", "")
+            f_id = cnf.get("first_id")
+            s_id = cnf.get("second_id")
+        if f_id and s_id:
+            cnf_req_ids.setdefault(int(f_id), []).append({"other_id": int(s_id), "type": c_type, "evidence": c_ev})
+            cnf_req_ids.setdefault(int(s_id), []).append({"other_id": int(f_id), "type": c_type, "evidence": c_ev})
 
     penalties = []
     req_scores = []
-    dim_totals = {dim: 0.0 for dim in dim_defs}
 
     if not requirements:
         return {
@@ -89,71 +138,128 @@ def score_breakdown(
             "final_score": 100.0,
             "batch_score": 100.0,
             "grade": "A",
-            "dimension_scores": {dim: 100.0 for dim in dim_defs},
             "requirement_scores": [],
-            "note": "Empty batch received; default perfect score assigned.",
+            "note": "Empty batch received; default score assigned.",
         }
 
-    for index, text in enumerate(requirements, start=1):
-        issues = validate_requirement_detailed(text)
+    dup_pen_val = int(penalty_weights.get("DUP-EXACT", default_penalties.get("DUP-EXACT", 4)))
+    cnf_pen_val = int(penalty_weights.get("CNF-RULE", default_penalties.get("CNF-RULE", 6)))
 
-        # Track per-dimension penalty for this requirement
-        req_dim_penalties = {dim: 0.0 for dim in dim_defs}
+    for index, text in enumerate(requirements, start=1):
+        issues = (
+            precomputed_issues[index - 1]
+            if precomputed_issues is not None and index - 1 < len(precomputed_issues)
+            else validate_requirement_detailed(text)
+        )
+
+        req_penalties_detail = []
+        req_penalty_sum = 0
 
         for issue in issues:
             issue_type = issue.get("issue_type", "")
-            penalty_val = penalty_weights.get(issue_type, default_penalties.get(issue.get("rule_id"), 10))
+            rule_id = issue.get("rule_id")
+            severity = str(issue.get("severity", "medium")).casefold()
+
+            if issue_type in penalty_weights:
+                penalty_val = int(penalty_weights[issue_type])
+            elif rule_id and rule_id in default_penalties:
+                penalty_val = int(default_penalties[rule_id])
+            else:
+                penalty_val = 2
+
+            req_penalty_sum += penalty_val
             penalties.append({
                 "requirement_id": index,
                 "issue": issue_type,
+                "rule_id": rule_id,
                 "penalty": penalty_val,
+                "evidence": issue.get("evidence", ""),
+            })
+            req_penalties_detail.append({
+                "rule_id": rule_id or "RULE",
+                "rule_name": issue_type,
+                "severity": severity,
+                "reason": issue.get("explanation", ""),
+                "evidence": issue.get("evidence", ""),
+                "points_lost": penalty_val,
+                "suggestion": issue.get("suggestion", ""),
             })
 
-            dim = issue.get("dimension", "clarity").casefold()
-            if dim in req_dim_penalties:
-                req_dim_penalties[dim] += penalty_val
-            else:
-                req_dim_penalties["clarity"] += penalty_val
+        # Exact duplicate penalty (charged only to later requirement with higher ID)
+        if index in dup_later_ids:
+            earlier_id = dup_later_ids[index]
+            req_penalty_sum += dup_pen_val
+            ev = f"Exact duplicate of REQ-{earlier_id:03d}"
+            penalties.append({
+                "requirement_id": index,
+                "issue": "Exact Duplicate",
+                "rule_id": "DUP-EXACT",
+                "penalty": dup_pen_val,
+                "evidence": ev,
+            })
+            req_penalties_detail.append({
+                "rule_id": "DUP-EXACT",
+                "rule_name": "Exact Duplicate",
+                "severity": "high",
+                "reason": RULE_DEFINITIONS["DUP-EXACT"]["description"],
+                "evidence": ev,
+                "points_lost": dup_pen_val,
+                "suggestion": f"Consolidate with REQ-{earlier_id:03d}.",
+            })
 
-        # Apply uniqueness penalty if duplicate detected
-        if index in dup_req_ids:
-            req_dim_penalties["uniqueness"] = req_dim_penalties.get("uniqueness", 0.0) + 30.0
+        # Conflict penalty (charged to both requirements in each conflict pair)
+        has_conflict = index in cnf_req_ids
+        if has_conflict:
+            for c_info in cnf_req_ids[index]:
+                rule_key = "CNF-NLI" if c_info["type"] == "nli" else "CNF-RULE"
+                req_penalty_sum += cnf_pen_val
+                ev = f"Conflicts with REQ-{c_info['other_id']:03d}: {c_info['evidence']}".strip(": ")
+                penalties.append({
+                    "requirement_id": index,
+                    "issue": "Conflict",
+                    "rule_id": rule_key,
+                    "penalty": cnf_pen_val,
+                    "evidence": ev,
+                })
+                req_penalties_detail.append({
+                    "rule_id": rule_key,
+                    "rule_name": "Conflict",
+                    "severity": "high",
+                    "reason": RULE_DEFINITIONS[rule_key]["description"],
+                    "evidence": ev,
+                    "points_lost": cnf_pen_val,
+                    "suggestion": f"Resolve the conflict with REQ-{c_info['other_id']:03d}.",
+                })
 
-        # Apply consistency penalty if conflict detected
-        if index in cnf_req_ids:
-            req_dim_penalties["consistency"] = req_dim_penalties.get("consistency", 0.0) + 35.0
-
-        # Compute dimension scores for this requirement: max(0, 100 - sum(penalties in dim))
-        req_dim_scores = {}
-        for dim, def_data in dim_defs.items():
-            dim_score = max(0.0, 100.0 - req_dim_penalties.get(dim, 0.0))
-            req_dim_scores[dim] = dim_score
-            dim_totals[dim] += dim_score
-
-        # Weighted aggregate score for this requirement
-        req_total_score = sum(
-            req_dim_scores[dim] * def_data.get("weight", 0.0)
-            for dim, def_data in dim_defs.items()
+        req_total_score = round(max(0.0, 100.0 - req_penalty_sum), 1)
+        status_label = determine_requirement_status(
+            issues,
+            has_conflict=has_conflict,
+            is_duplicate=(index in dup_later_ids),
+            score=req_total_score,
         )
-        req_total_score = round(max(0.0, min(100.0, req_total_score)), 1)
+        top_suggestions = [p["suggestion"] for p in req_penalties_detail if p["suggestion"]]
+        improvement_tip = (
+            top_suggestions[0]
+            if top_suggestions
+            else "No issues found."
+        )
+
         req_scores.append({
             "requirement_id": index,
             "text": text,
             "score": req_total_score,
             "grade": _calculate_grade(req_total_score),
-            "dimension_scores": req_dim_scores,
+            "status": status_label,
+            "penalties_detail": req_penalties_detail,
+            "improvement_tip": improvement_tip,
+            "status_note": status_label,
         })
 
-    # Mean batch score across all requirements
     batch_score = round(sum(r["score"] for r in req_scores) / len(req_scores), 1)
-    mean_dimension_scores = {
-        dim: round(dim_totals[dim] / len(req_scores), 1)
-        for dim in dim_defs
-    }
-
-    duplicate_penalty = len(duplicate_pairs) * 4
-    conflict_penalty = len(conflict_pairs) * 6
-    total_penalty = sum(item["penalty"] for item in penalties) + duplicate_penalty + conflict_penalty
+    duplicate_penalty = len(dup_later_ids) * dup_pen_val
+    conflict_penalty = sum(len(v) for v in cnf_req_ids.values()) * cnf_pen_val
+    total_penalty = sum(item["penalty"] for item in penalties)
 
     return {
         "initial_score": 100,
@@ -164,11 +270,122 @@ def score_breakdown(
         "final_score": batch_score,
         "batch_score": batch_score,
         "grade": _calculate_grade(batch_score),
-        "dimension_scores": mean_dimension_scores,
         "requirement_scores": req_scores,
-        "note": "Multi-dimensional ISO/IEC 25010 aligned quality scoring.",
+        "note": "Per-requirement score = max(0, 100 - sum of penalties); batch score = average of requirement scores.",
     }
 
+
+def plain_issue_text(issue: Dict[str, Any]) -> str:
+    """Map an internal issue dict to Part 4 plain-language wording."""
+    itype = str(issue.get("issue_type", "")).strip()
+    ev = str(issue.get("evidence", "")).strip()
+    if itype == "Ambiguity":
+        return f"'{ev}' cannot be tested as written."
+    if itype == "Missing Actor":
+        return "Who performs this is not stated."
+    if itype == "Missing Action":
+        return "No clear action is stated."
+    if itype == "Missing Object":
+        return "The affected item is not stated."
+    if itype == "Multiple Actions":
+        return "More than one action is written in one requirement."
+    if itype == "Word Limit":
+        return "This requirement is long. Consider splitting it."
+    if itype == "Zero Target":
+        return f"A target of {ev} cannot be achieved or verified."
+    if itype == "Vague Non-Functional Requirement":
+        return "No measurable target is given."
+    if itype == "Incomplete Acceptance Criteria":
+        return "No condition or limit is given."
+    if itype == "Placeholder Term":
+        return f"Unfinished text such as '{ev}' remains."
+    if itype == "Unresolved Pronoun":
+        return f"It is not clear what '{ev}' refers to."
+    if itype == "Different Limits":
+        return "Same behaviour with different limits: confirm the intended value."
+    if itype == "Exact Duplicate":
+        return "Same requirement appears more than once."
+    if itype == "Conflict":
+        import re as _re
+        m = _re.search(r"(REQ-\d+)", ev)
+        other = m.group(1) if m else "another requirement"
+        return f"Contradicts {other}: both cannot be met as written."
+    return str(issue.get("explanation") or itype or "Needs review.")
+
+
+_IMPORTANT_TYPES = {
+    "Missing Actor",
+    "Missing Action",
+    "Missing Object",
+    "Placeholder Term",
+    "Zero Target",
+    "Conflict",
+}
+
+
+def plain_issue_meta(issue: Dict[str, Any]) -> Dict[str, str]:
+    """Return plain-language title, importance ('Important'|'Minor'), words, and sentence."""
+    itype = str(issue.get("issue_type", "")).strip()
+    ev = str(issue.get("evidence", "")).strip()
+    title_map = {
+        "Ambiguity": "Ambiguity / subjective term",
+        "Missing Actor": "Missing actor",
+        "Missing Action": "Missing action",
+        "Missing Object": "Missing object",
+        "Multiple Actions": "Multiple actions",
+        "Word Limit": "Word limit",
+        "Zero Target": "Zero or impossible target",
+        "Vague Non-Functional Requirement": "Vague non-functional requirement",
+        "Incomplete Acceptance Criteria": "No condition or limit",
+        "Placeholder Term": "Placeholder text",
+        "Unresolved Pronoun": "Unresolved pronoun",
+        "Different Limits": "Different limits",
+        "Exact Duplicate": "Duplicate requirement",
+        "Conflict": "Contradiction",
+        "Weak Modal": "Weak obligation wording",
+        "Missing Observable Outcome": "Missing observable outcome",
+    }
+    title = title_map.get(itype, itype or "Issue")
+    importance = "Important" if itype in _IMPORTANT_TYPES else "Minor"
+    sentence = plain_issue_text(issue)
+    return {
+        "title": title,
+        "importance": importance,
+        "words": ev,
+        "sentence": sentence,
+    }
+
+
+def plain_classification(category: str) -> str:
+    """Return a client-readable classification label."""
+    cat = str(category or "").strip()
+    low = cat.casefold()
+    if not cat or low == "general":
+        return "Software requirement"
+    if low == "functional":
+        return "Functional requirement"
+    return f"{cat} requirement (non-functional)"
+
+
+def match_requirement_search(req_id: str, text: str, query: str) -> bool:
+    """Match a requirement by exact numeric/ID query or case-insensitive text search."""
+    import re
+
+    q_norm = (query or "").strip()
+    if not q_norm:
+        return True
+
+    rid = str(req_id or "").strip()
+    m_num = re.fullmatch(r"(?:req[-_]?)?0*(\d+)([a-z]?)", q_norm, re.IGNORECASE)
+    if m_num:
+        target_num = int(m_num.group(1))
+        target_suffix = m_num.group(2).lower()
+        m_id = re.fullmatch(r"(?:req[-_]?)?0*(\d+)([a-z]?)", rid, re.IGNORECASE)
+        if m_id:
+            return int(m_id.group(1)) == target_num and m_id.group(2).lower() == target_suffix
+        return rid.lower() == q_norm.lower()
+
+    return q_norm.lower() in str(text or "").lower()
 
 def quality_score(requirements: List[str]) -> float:
     """Calculate mean batch score for requirements list."""

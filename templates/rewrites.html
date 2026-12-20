@@ -2,13 +2,8 @@
 
 {% block content %}
 <section class="page-intro">
-    <p class="eyebrow">CONTINUOUS QUALITY IMPROVEMENT</p>
     <h2>Rewrite suggestions</h2>
-    <p>
-        Deterministic, issue-specific suggestions are generated from detected violations.
-        Review every suggestion before accepting it because only you can confirm the intended meaning.
-        You can edit and fine-tune each requirement directly in the text area below and accept the revision to recalculate your quality score.
-    </p>
+    <p>Suggested wording for requirements that need more detail. Text in square brackets needs information from you before the requirement is final.</p>
 </section>
 
 {% for record in records %}
@@ -16,7 +11,7 @@
     <div class="rewrite-header">
         <span class="req-id">{{ record.id }}</span>
         {% if record.score %}
-        <span class="score-badge grade-{{ record.grade or 'A' }}">{{ record.score }}/100 (Grade {{ record.grade or 'N/A' }})</span>
+        <span class="score-badge">{{ record.score }}/100</span>
         {% endif %}
     </div>
 
@@ -24,9 +19,9 @@
     <p class="original">{{ record.text }}</p>
 
     {% if record.issues %}
-    <p class="muted"><b>Detected issues:</b>
+    <p class="muted"><b>Issues found:</b>
         {% for issue in record.issues %}
-        {{ issue.issue_type }}{% if issue.evidence %} ({{ issue.evidence }}){% endif %}{% if not loop.last %}; {% endif %}
+        {{ issue | plain_issue }}{% if not loop.last %}; {% endif %}
         {% endfor %}
     </p>
     {% endif %}
@@ -37,6 +32,7 @@
     <div class="rewrite-grid">
         {% for alternative in record.alternatives %}
         <div>
+            <span class="muted" style="font-size:11px; display:block; margin-bottom:4px;">Suggested wording</span>
             <p>{{ alternative.text }}</p>
             <button
                 class="button outline copy-button"
@@ -49,30 +45,13 @@
         {% endfor %}
     </div>
     {% else %}
-    <p class="muted">No rewrite needed.</p>
+    <p class="muted">No change needed.</p>
     {% endif %}
-
-    <div class="accept-rewrite-section">
-        <form class="rewrite-accept-form" method="POST" action="{{ url_for('accept_rewrite') }}">
-            <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
-            <input type="hidden" name="req_id" value="{{ record.id }}">
-            <label for="revised-{{ record.id }}"><strong>Fine-Tune & Accept Revision:</strong></label>
-            <textarea
-                id="revised-{{ record.id }}"
-                name="revised_text"
-                rows="3"
-                class="form-control full-width"
-                required
-            >{% if record.alternatives %}{{ record.alternatives[0].text }}{% else %}{{ record.text }}{% endif %}</textarea>
-            <div class="form-actions" style="margin-top: 10px;">
-                <input class="button primary" type="submit" value="Accept & Re-evaluate Requirement">
-            </div>
-        </form>
-    </div>
 </article>
 {% else %}
 <div class="empty-state compact">
-    <h3>No requirements currently need rewrite suggestions.</h3>
+    <h3>Analyze requirements first.</h3>
+    <p>Submit a requirement set before viewing rewrite suggestions.</p>
 </div>
 {% endfor %}
 {% endblock %}

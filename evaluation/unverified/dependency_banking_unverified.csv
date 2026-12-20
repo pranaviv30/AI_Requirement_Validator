@@ -1,0 +1,17 @@
+req_id,text,expected_targets,label_status
+REQ-001,The system shall allow a customer to verify an identity document.,,seed-unverified
+REQ-002,The system shall allow a verified customer to open a checking wallet.,REQ-001,seed-unverified
+REQ-003,The system shall allow a customer to add a recipient payee after a checking wallet is opened.,REQ-002,seed-unverified
+REQ-004,The system shall allow a customer to initiate a funds transfer to an added recipient payee.,REQ-002;REQ-003,seed-unverified
+REQ-005,The system shall verify available balance before a funds transfer is executed.,REQ-004,seed-unverified
+REQ-006,The system shall execute a funds transfer after available balance is verified.,REQ-004;REQ-005,seed-unverified
+REQ-007,The system shall generate a transfer receipt after a funds transfer is executed.,REQ-006,seed-unverified
+REQ-008,The system shall allow a customer to download a transfer receipt.,REQ-007,seed-unverified
+REQ-009,The system shall send an alert notification after a funds transfer is executed.,REQ-006,seed-unverified
+REQ-010,The system shall allow a customer to dispute a completed transfer using the transfer receipt.,REQ-006;REQ-007,seed-unverified
+REQ-011,The system shall record a dispute ticket when a customer disputes a transfer.,REQ-010,seed-unverified
+REQ-012,The system shall allow a support agent to review a recorded dispute ticket.,REQ-011,seed-unverified
+REQ-013,The system shall display branch locations on the contact page.,,seed-unverified
+REQ-014,The system shall encrypt all stored transaction logs.,,seed-unverified
+REQ-015,The system shall support dark mode across all screens.,,seed-unverified
+REQ-016,The system shall archive closed tickets after 90 days.,,seed-unverified

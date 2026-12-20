@@ -1,61 +1,28 @@
-# Python
+models/
+*.db
+*.db-wal
+*.db-shm
+.env
+reports/
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-
-# Virtual Environment
 .venv/
-env/
 venv/
-ENV/
-
-# Environment Variables & Secrets
-.env
-.env.*
-!.env.example
-
-# Database
-*.db
-*.sqlite
-*.sqlite3
-reqverify.db
-
-# Testing & Coverage
-.coverage
-.coverage.*
-htmlcov/
-.pytest_cache/
-.tox/
-
-# IDE & OS
-.vscode/
-.idea/
-.roo/
-.windsurf/
-*.swp
-*.swo
-*~
-.DS_Store
-Thumbs.db
-
-# Project scratch & dump
 project_code_dump.txt
+*.bak
+.pytest_cache/
+.coverage
+htmlcov/
+
+project_code.txt
+updated_code.txt
+data/dependency_prompt.txt
+data/dev/build_eval_sets.py.txt
+.github/copilot-instructions.md
+.vscode/
+.windsurf/
+.roo/
+.cmem-projects/
 scratch/
+evaluation/raw/
+ 

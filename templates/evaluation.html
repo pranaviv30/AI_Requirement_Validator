@@ -49,7 +49,7 @@
                 </thead>
                 <tbody>
                     {% for item in evaluation.semantic_duplicate_evaluation.sweep_curve %}
-                    <tr class="{% if item.threshold == evaluation.semantic_duplicate_evaluation.optimal_threshold %}highlight-row{% endif %}">
+                    <tr class="{% if item.threshold == evaluation.semantic_duplicate_evaluation.optimal_threshold %}best-row{% endif %}">
                         <td><strong>{{ "%.2f"|format(item.threshold) }}{% if item.threshold == evaluation.semantic_duplicate_evaluation.optimal_threshold %} ★ Optimal{% endif %}</strong></td>
                         <td>{{ "%.1f"|format(item.train_precision * 100) }}%</td>
                         <td>{{ "%.1f"|format(item.train_recall * 100) }}%</td>

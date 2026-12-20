@@ -14,7 +14,9 @@ from sqlalchemy import (
     LargeBinary,
     String,
     Text,
+    UniqueConstraint,
     create_engine,
+    event,
     select,
     text,
 )
@@ -32,8 +34,17 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///reqverify.db")
 engine = create_engine(
     DATABASE_URL,
     echo=False,
-    connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {},
+    connect_args={"check_same_thread": False, "timeout": 30} if DATABASE_URL.startswith("sqlite") else {},
 )
+
+if DATABASE_URL.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragma(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.execute("PRAGMA busy_timeout=30000")
+        cursor.close()
 
 SessionLocal = scoped_session(sessionmaker(autocommit=False, autoflush=False, bind=engine))
 
@@ -181,9 +192,6 @@ class Requirement(Base):
     issues: Mapped[List["Issue"]] = relationship(
         "Issue", back_populates="requirement", cascade="all, delete-orphan"
     )
-    test_cases: Mapped[List["TestCase"]] = relationship(
-        "TestCase", back_populates="requirement", cascade="all, delete-orphan"
-    )
     rewrites: Mapped[List["Rewrite"]] = relationship(
         "Rewrite", back_populates="requirement", cascade="all, delete-orphan"
     )
@@ -245,6 +253,15 @@ class ConflictPair(Base):
 
 class TraceLink(Base):
     __tablename__ = "trace_links"
+    __table_args__ = (
+        UniqueConstraint(
+            "project_id",
+            "source_req_id",
+            "target_req_id",
+            "link_type",
+            name="uq_trace_link_project_src_tgt_type",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     project_id: Mapped[int] = mapped_column(Integer, ForeignKey("projects.id"), nullable=False, index=True)
@@ -252,7 +269,8 @@ class TraceLink(Base):
     target_req_id: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     link_type: Mapped[str] = mapped_column(String(50), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(String(20), default="active")
+    status: Mapped[str] = mapped_column(String(20), default="proposed")
+    rejection_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)
     )
@@ -260,23 +278,8 @@ class TraceLink(Base):
     project: Mapped["Project"] = relationship("Project", back_populates="trace_links")
 
 
-class TestCase(Base):
-    __tablename__ = "test_cases"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    requirement_id: Mapped[int] = mapped_column(Integer, ForeignKey("requirements.id"), nullable=False, index=True)
-    test_id: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
-    title: Mapped[str] = mapped_column(String(200), nullable=False)
-    given_clause: Mapped[str] = mapped_column(Text, nullable=False)
-    when_clause: Mapped[str] = mapped_column(Text, nullable=False)
-    then_clause: Mapped[str] = mapped_column(Text, nullable=False)
-    boundary_values_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(String(20), default="DRAFT")
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=lambda: datetime.now(timezone.utc)
-    )
-
-    requirement: Mapped["Requirement"] = relationship("Requirement", back_populates="test_cases")
+# NOTE: TestCase model and BDD/boundary value table removed per Issue 2.
+# Existing `test_cases` table (if any) in reqverify.db is preserved as historical backup and never queried.
 
 
 class Rewrite(Base):
@@ -325,6 +328,23 @@ class EmbeddingsCache(Base):
     )
 
 
+class DuplicateRemoval(Base):
+    __tablename__ = "duplicate_removals"
+    __table_args__ = (
+        UniqueConstraint("project_id", "normalized_text", name="uq_dup_removal_proj_norm"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(Integer, ForeignKey("projects.id"), nullable=False, index=True)
+    normalized_text: Mapped[str] = mapped_column(Text, nullable=False)
+    kept_normalized_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    removed_req_id: Mapped[str] = mapped_column(String(50), nullable=False)
+    kept_req_id: Mapped[str] = mapped_column(String(50), nullable=False)
+    removed_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc)
+    )
+
+
 class NLICache(Base):
     __tablename__ = "nli_cache"
 
@@ -340,18 +360,151 @@ class NLICache(Base):
     )
 
 
+class KnownAnalysis(Base):
+    __tablename__ = "known_analyses"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    cache_key: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    rule_version: Mapped[str] = mapped_column(String(40), nullable=False)
+    normalised_text: Mapped[str] = mapped_column(Text, nullable=False)
+    result_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc)
+    )
+
+
+def known_analysis_key(normalised_text: str, rule_version: str) -> str:
+    import hashlib
+    payload = f"{rule_version}::{normalised_text}".encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def get_known_analysis(normalised_text: str, rule_version: str):
+    import json as _json
+    db = SessionLocal()
+    try:
+        key = known_analysis_key(normalised_text, rule_version)
+        row = db.query(KnownAnalysis).filter_by(cache_key=key).first()
+        if row:
+            return _json.loads(row.result_json)
+    except Exception:
+        return None
+    finally:
+        db.close()
+    return None
+
+
+def save_known_analysis(normalised_text: str, rule_version: str, result: dict) -> None:
+    import json as _json
+    db = SessionLocal()
+    try:
+        key = known_analysis_key(normalised_text, rule_version)
+        existing = db.query(KnownAnalysis).filter_by(cache_key=key).first()
+        payload = _json.dumps(result)
+        if existing:
+            existing.result_json = payload
+        else:
+            db.add(KnownAnalysis(
+                cache_key=key,
+                rule_version=rule_version,
+                normalised_text=normalised_text,
+                result_json=payload,
+            ))
+        db.commit()
+    except Exception:
+        db.rollback()
+    finally:
+        db.close()
+
+
+class DetectorRun(Base):
+    __tablename__ = "detector_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    analysis_id: Mapped[int] = mapped_column(Integer, ForeignKey("analyses.id"), nullable=False, index=True)
+    detector_name: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    detector_version: Mapped[str] = mapped_column(String(40), nullable=False, default="1.0.0")
+    config_hash: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="ok")
+    elapsed_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc)
+    )
+
+    dependencies: Mapped[List["DependencyRow"]] = relationship(
+        "DependencyRow", back_populates="run", cascade="all, delete-orphan"
+    )
+
+
+class DependencyRow(Base):
+    __tablename__ = "dependencies"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[int] = mapped_column(Integer, ForeignKey("detector_runs.id"), nullable=False, index=True)
+    source_id: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    target_id: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    type: Mapped[str] = mapped_column(String(30), nullable=False)
+    method: Mapped[str] = mapped_column(String(40), nullable=False)
+    detector_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    detector_version: Mapped[str] = mapped_column(String(40), nullable=False, default="1.0.0")
+    rule_id: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    confidence: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    evidence_source: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    evidence_target: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+    run: Mapped["DetectorRun"] = relationship("DetectorRun", back_populates="dependencies")
+
+
+class DetectorCache(Base):
+    __tablename__ = "detector_cache"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    result_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc)
+    )
+
+
+def get_detector_cache(db_session, key: str) -> Optional[dict]:
+    row = db_session.get(DetectorCache, key)
+    if not row:
+        return None
+    try:
+        return json.loads(row.result_json)
+    except Exception:
+        return None
+
+
+def set_detector_cache(db_session, key: str, value: dict) -> None:
+    payload = json.dumps(value)
+    row = db_session.get(DetectorCache, key)
+    if row:
+        row.result_json = payload
+    else:
+        db_session.add(DetectorCache(key=key, result_json=payload))
+
+
 def init_db():
-    """Create all tables in the database if they do not exist."""
+    """Create all tables in the database if they do not exist and apply safe schema updates."""
     Base.metadata.create_all(bind=engine)
     with engine.begin() as conn:
-        try:
-            conn.execute(text("ALTER TABLE trace_links ADD COLUMN description TEXT"))
-        except Exception:
-            pass
-        try:
-            conn.execute(text("ALTER TABLE trace_links ADD COLUMN status VARCHAR(20) DEFAULT 'active'"))
-        except Exception:
-            pass
+        for ddl in (
+            "ALTER TABLE trace_links ADD COLUMN description TEXT",
+            "ALTER TABLE trace_links ADD COLUMN status VARCHAR(20) DEFAULT 'proposed'",
+            "ALTER TABLE trace_links ADD COLUMN rejection_reason TEXT",
+            "ALTER TABLE requirements ADD COLUMN source_file VARCHAR(255)",
+            "ALTER TABLE requirements ADD COLUMN source_section VARCHAR(255)",
+            "ALTER TABLE requirements ADD COLUMN source_line INTEGER",
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_trace_link_project_src_tgt_type ON trace_links (project_id, source_req_id, target_req_id, link_type)",
+            "CREATE INDEX IF NOT EXISTS ix_req_project_active ON requirements (project_id, is_active)",
+            "CREATE INDEX IF NOT EXISTS ix_trace_project_type ON trace_links (project_id, link_type)",
+            "CREATE INDEX IF NOT EXISTS ix_dep_run_type ON dependencies (run_id, type)",
+        ):
+            try:
+                conn.execute(text(ddl))
+            except Exception:
+                pass
 
 
 def get_or_create_default_project(db_session, user_id: int) -> Project:
@@ -373,45 +526,84 @@ def get_or_create_default_project(db_session, user_id: int) -> Project:
 
 def save_analysis_to_db(db_session, user_id: int, project_id: int, analysis_data: dict) -> Analysis:
     """Persist complete analysis data to the database."""
-    summary = analysis_data.get("summary_stats", {})
+    score_info = analysis_data.get("score", {}) if isinstance(analysis_data.get("score"), dict) else {}
+    dim_means = score_info.get("dimension_scores", {})
+    summary = dict(analysis_data.get("summary_stats", {}))
+    summary.update({
+        "total_penalty": score_info.get("total_penalty", 0),
+        "duplicate_penalty": score_info.get("duplicate_penalty", 0),
+        "conflict_penalty": score_info.get("conflict_penalty", 0),
+        "penalties": score_info.get("penalties", []),
+        "note": score_info.get("note", ""),
+        "conflict_meta": analysis_data.get("conflict_meta", {}),
+        "duplicate_groups": analysis_data.get("duplicate_groups", {}),
+        "split_parents": analysis_data.get("split_parents", []),
+        "semantic_threshold": analysis_data.get("semantic_threshold"),
+        "dependencies": analysis_data.get("dependencies", {}),
+    })
     analysis = Analysis(
         project_id=project_id,
-        batch_score=float(analysis_data.get("batch_score", 0.0)),
-        grade=str(analysis_data.get("grade", "F")),
-        clarity_mean=float(summary.get("clarity_mean", 100.0)),
-        completeness_mean=float(summary.get("completeness_mean", 100.0)),
-        testability_mean=float(summary.get("testability_mean", 100.0)),
-        atomicity_mean=float(summary.get("atomicity_mean", 100.0)),
-        uniqueness_mean=float(summary.get("uniqueness_mean", 100.0)),
-        consistency_mean=float(summary.get("consistency_mean", 100.0)),
+        batch_score=float(score_info.get("batch_score", score_info.get("final_score", analysis_data.get("batch_score", 0.0)))),
+        grade=str(score_info.get("grade", analysis_data.get("grade", "F"))),
+        clarity_mean=float(dim_means.get("clarity", summary.get("clarity_mean", 100.0))),
+        completeness_mean=float(dim_means.get("completeness", summary.get("completeness_mean", 100.0))),
+        testability_mean=float(dim_means.get("testability", summary.get("testability_mean", 100.0))),
+        atomicity_mean=float(dim_means.get("atomicity", summary.get("atomicity_mean", 100.0))),
+        uniqueness_mean=float(dim_means.get("uniqueness", summary.get("uniqueness_mean", 100.0))),
+        consistency_mean=float(dim_means.get("consistency", summary.get("consistency_mean", 100.0))),
         summary_stats_json=json.dumps(summary),
         timings_json=json.dumps(analysis_data.get("timings", {})),
     )
     db_session.add(analysis)
     db_session.flush()
 
+    removals = db_session.scalars(
+        select(DuplicateRemoval).where(DuplicateRemoval.project_id == project_id)
+    ).all()
+    removal_by_norm = {r.normalized_text: r for r in removals}
+    seen_exact_kept: dict[str, int] = {}
+
     req_id_to_db_id = {}
+    active_scores: list[float] = []
     for req in analysis_data.get("requirements", []):
+        dims = req.get("dimension_scores", {})
+        raw_text = req.get("text", "")
+        norm_key = " ".join(raw_text.strip().casefold().split())
+        is_active = True
+        rem = removal_by_norm.get(norm_key)
+        if rem is not None:
+            if rem.kept_normalized_text == norm_key:
+                count = seen_exact_kept.get(norm_key, 0)
+                seen_exact_kept[norm_key] = count + 1
+                if count >= 1:
+                    is_active = False
+            else:
+                is_active = False
+        req_total_score = float(req.get("score", req.get("total_score", 100.0)))
+        if is_active:
+            active_scores.append(req_total_score)
+
         db_req = Requirement(
             analysis_id=analysis.id,
             project_id=project_id,
             req_id=req.get("id", ""),
-            text=req.get("text", ""),
-            normalized_text=req.get("normalized_text", req.get("text", "").lower().strip()),
+            text=raw_text,
+            normalized_text=norm_key,
             category=req.get("category", "General"),
             secondary_categories_json=json.dumps(req.get("secondary_categories", [])),
-            classification_evidence_json=json.dumps(req.get("classification_evidence", [])),
-            clarity_score=float(req.get("clarity_score", 100.0)),
-            completeness_score=float(req.get("completeness_score", 100.0)),
-            testability_score=float(req.get("testability_score", 100.0)),
-            atomicity_score=float(req.get("atomicity_score", 100.0)),
-            uniqueness_score=float(req.get("uniqueness_score", 100.0)),
-            consistency_score=float(req.get("consistency_score", 100.0)),
-            total_score=float(req.get("score", req.get("total_score", 100.0))),
+            classification_evidence_json=json.dumps(req.get("classification_evidence", {})),
+            clarity_score=float(dims.get("clarity", req.get("clarity_score", 100.0))),
+            completeness_score=float(dims.get("completeness", req.get("completeness_score", 100.0))),
+            testability_score=float(dims.get("testability", req.get("testability_score", 100.0))),
+            atomicity_score=float(dims.get("atomicity", req.get("atomicity_score", 100.0))),
+            uniqueness_score=float(dims.get("uniqueness", req.get("uniqueness_score", 100.0))),
+            consistency_score=float(dims.get("consistency", req.get("consistency_score", 100.0))),
+            total_score=req_total_score,
             grade=req.get("grade", "A"),
             source_file=req.get("source_file"),
             source_section=req.get("source_section"),
             source_line=req.get("source_line"),
+            is_active=is_active,
         )
         db_session.add(db_req)
         db_session.flush()
@@ -482,6 +674,39 @@ def save_analysis_to_db(db_session, user_id: int, project_id: int, analysis_data
         )
         db_session.add(db_cnf)
 
+    if active_scores:
+        analysis.batch_score = round(sum(active_scores) / len(active_scores), 1)
+    db_session.flush()
+
+    for run_info in analysis_data.get("detector_results", []):
+        run_row = DetectorRun(
+            analysis_id=analysis.id,
+            detector_name=str(run_info.get("detector_name", "")),
+            detector_version=str(run_info.get("detector_version", "1.0.0")),
+            config_hash=str(run_info.get("config_hash", "")),
+            status=str(run_info.get("status", "ok")),
+            elapsed_ms=float(run_info.get("elapsed_ms", 0.0)),
+            error=run_info.get("error"),
+        )
+        db_session.add(run_row)
+        db_session.flush()
+        for dep in run_info.get("dependencies", []):
+            db_session.add(
+                DependencyRow(
+                    run_id=run_row.id,
+                    source_id=str(dep.get("source_id", "")),
+                    target_id=str(dep.get("target_id", "")),
+                    type=str(dep.get("type", "mandatory")),
+                    method=str(dep.get("method", "rule")),
+                    detector_name=str(dep.get("detector_name", run_row.detector_name)),
+                    detector_version=str(dep.get("detector_version", run_row.detector_version)),
+                    rule_id=dep.get("rule_id"),
+                    confidence=dep.get("confidence"),
+                    evidence_source=str(dep.get("evidence_source", "")),
+                    evidence_target=str(dep.get("evidence_target", "")),
+                )
+            )
+
     db_session.commit()
     return analysis
 
@@ -494,7 +719,14 @@ def load_analysis_from_db(db_session, analysis_id: int, user_id: Optional[int] =
     if user_id is not None and analysis.project.owner_id != user_id:
         return None
 
-    requirements = []
+    all_requirements = []
+    removed_duplicates = []
+    removals_by_norm = {
+        r.normalized_text: r
+        for r in db_session.scalars(
+            select(DuplicateRemoval).where(DuplicateRemoval.project_id == analysis.project_id)
+        ).all()
+    }
     for req in analysis.requirements:
         issues = []
         for issue in req.issues:
@@ -510,7 +742,37 @@ def load_analysis_from_db(db_session, analysis_id: int, user_id: Optional[int] =
                 "detection_method": issue.detection_method,
             })
         cls_label = f"{req.category} Requirement" if not req.category.endswith("Requirement") else req.category
-        requirements.append({
+        from quality_scorer import determine_requirement_status
+        from config import PENALTY_WEIGHTS
+        penalties_detail = []
+        for iss in issues:
+            rid = iss.get("rule_id")
+            itype = iss.get("issue_type", "Issue")
+            pts = PENALTY_WEIGHTS.get(itype, PENALTY_WEIGHTS.get(rid, 2))
+            penalties_detail.append({
+                "rule_id": rid or "RULE",
+                "rule_name": itype,
+                "severity": iss.get("severity", "medium"),
+                "reason": iss.get("explanation", ""),
+                "evidence": iss.get("evidence", ""),
+                "points_lost": pts,
+                "suggestion": iss.get("suggestion", ""),
+            })
+        req_conflicts = [
+            c for c in analysis.conflict_pairs
+            if c.user_decision != "rejected" and req.req_id in {c.first_req_id, c.second_req_id}
+        ]
+        status_label = determine_requirement_status(
+            issues,
+            has_conflict=bool(req_conflicts),
+            score=req.total_score,
+        )
+        improvement_tip = (
+            penalties_detail[0]["suggestion"]
+            if penalties_detail and penalties_detail[0]["suggestion"]
+            else "No issues found."
+        )
+        req_dict = {
             "id": req.req_id,
             "text": req.text,
             "normalized_text": req.normalized_text,
@@ -518,20 +780,34 @@ def load_analysis_from_db(db_session, analysis_id: int, user_id: Optional[int] =
             "classification": cls_label,
             "secondary_categories": json.loads(req.secondary_categories_json) if req.secondary_categories_json else [],
             "classification_evidence": json.loads(req.classification_evidence_json) if req.classification_evidence_json else {},
-            "clarity_score": req.clarity_score,
-            "completeness_score": req.completeness_score,
-            "testability_score": req.testability_score,
-            "atomicity_score": req.atomicity_score,
-            "uniqueness_score": req.uniqueness_score,
-            "consistency_score": req.consistency_score,
             "score": req.total_score,
             "total_score": req.total_score,
             "grade": req.grade,
+            "status": status_label,
+            "penalties_detail": penalties_detail,
+            "improvement_tip": improvement_tip,
+            "status_note": status_label,
             "source_file": req.source_file,
             "source_section": req.source_section,
             "source_line": req.source_line,
+            "is_active": bool(req.is_active),
             "issues": issues,
-        })
+        }
+        if req.is_active:
+            all_requirements.append(req_dict)
+        else:
+            rem_meta = removals_by_norm.get(req.normalized_text)
+            removed_duplicates.append({
+                "id": req.req_id,
+                "text": req.text,
+                "kept_req_id": rem_meta.kept_req_id if rem_meta else "",
+                "removed_at": (
+                    rem_meta.removed_at.strftime("%Y-%m-%d %H:%M")
+                    if rem_meta and rem_meta.removed_at
+                    else ""
+                ),
+            })
+    requirements = all_requirements
 
     def _extract_id_int(val, fallback_idx=1):
         try:
@@ -604,30 +880,166 @@ def load_analysis_from_db(db_session, analysis_id: int, user_id: Optional[int] =
             sev = issue["severity"]
             severity_counts[sev] = severity_counts.get(sev, 0) + 1
 
+    summary = analysis.summary_stats or {}
+    active_ids = {r["id"] for r in requirements}
+    active_batch_score = (
+        round(sum(r["score"] for r in requirements) / len(requirements), 1)
+        if requirements
+        else 0.0
+    )
+    raw_groups = summary.get("duplicate_groups", {}) or {}
+    filtered_groups = dict(raw_groups)
+    for gkey in ("same_requirement", "same_meaning"):
+        if gkey in filtered_groups and isinstance(filtered_groups[gkey], list):
+            filtered_groups[gkey] = [
+                m for m in filtered_groups[gkey]
+                if (m.get("first_req_id") or f"REQ-{int(m.get('first_id', 0)):03d}") in active_ids
+                and (m.get("second_req_id") or f"REQ-{int(m.get('second_id', 0)):03d}") in active_ids
+            ]
+    active_exact = [
+        m for m in exact_duplicates
+        if m.get("first_req_id") in active_ids and m.get("second_req_id") in active_ids
+    ]
+    active_semantic = [
+        m for m in semantic_duplicates
+        if m.get("first_req_id") in active_ids and m.get("second_req_id") in active_ids
+    ]
     return {
         "analysis_id": analysis.id,
-        "batch_score": analysis.batch_score,
+        "batch_score": active_batch_score,
         "grade": analysis.grade,
-        "summary_stats": analysis.summary_stats,
+        "summary_stats": summary,
         "timings": analysis.timings,
         "requirements": requirements,
-        "exact_duplicates": exact_duplicates,
-        "semantic_duplicates": semantic_duplicates if semantic_duplicates else None,
+        "removed_duplicates": removed_duplicates,
+        "split_parents": summary.get("split_parents", []),
+        "exact_duplicates": active_exact,
+        "semantic_duplicates": active_semantic if active_semantic else None,
+        "duplicate_groups": filtered_groups,
+        "semantic_threshold": summary.get("semantic_threshold"),
         "conflicts": conflicts,
+        "conflict_meta": summary.get("conflict_meta", {}),
+        "dependencies": summary.get("dependencies", {}),
         "category_counts": category_counts,
         "issue_counts": issue_counts,
         "severity_counts": severity_counts,
         "score": {
             "initial_score": 100,
-            "final_score": analysis.batch_score,
-            "batch_score": analysis.batch_score,
+            "final_score": active_batch_score,
+            "batch_score": active_batch_score,
             "grade": analysis.grade,
-            "penalties": [],
-            "duplicate_penalty": len(exact_duplicates) * 4,
-            "conflict_penalty": len(conflicts) * 6,
-            "total_penalty": max(0.0, 100.0 - analysis.batch_score),
-            "note": "Per-requirement multidimensional score averaged across batch.",
+            "penalties": summary.get("penalties", []),
+            "duplicate_penalty": summary.get("duplicate_penalty", len(active_exact) * 4),
+            "conflict_penalty": summary.get("conflict_penalty", len(conflicts) * 12),
+            "total_penalty": summary.get("total_penalty", max(0.0, 100.0 - active_batch_score)),
+            "note": summary.get("note") or "Per-requirement score = max(0, 100 - sum of penalties); batch score = average of requirement scores.",
         },
     }
+
+
+def remove_duplicate_requirement(
+    db_session,
+    project_id: int,
+    analysis_id: int,
+    remove_req_id: str,
+    kept_req_id: str,
+) -> bool:
+    """Mark a duplicate requirement inactive without deleting rows, keyed by normalized text."""
+    req = db_session.scalars(
+        select(Requirement).where(
+            Requirement.analysis_id == analysis_id,
+            Requirement.req_id == remove_req_id,
+        )
+    ).first()
+    if not req:
+        return False
+    kept_req = db_session.scalars(
+        select(Requirement).where(
+            Requirement.analysis_id == analysis_id,
+            Requirement.req_id == kept_req_id,
+        )
+    ).first()
+    kept_norm = kept_req.normalized_text if kept_req else ""
+    req.is_active = False
+
+    existing = db_session.scalars(
+        select(DuplicateRemoval).where(
+            DuplicateRemoval.project_id == project_id,
+            DuplicateRemoval.normalized_text == req.normalized_text,
+        )
+    ).first()
+    if existing:
+        existing.removed_req_id = remove_req_id
+        existing.kept_req_id = kept_req_id
+        existing.kept_normalized_text = kept_norm
+        existing.removed_at = datetime.now(timezone.utc)
+    else:
+        db_session.add(DuplicateRemoval(
+            project_id=project_id,
+            normalized_text=req.normalized_text,
+            kept_normalized_text=kept_norm,
+            removed_req_id=remove_req_id,
+            kept_req_id=kept_req_id,
+            removed_at=datetime.now(timezone.utc),
+        ))
+
+    active_reqs = db_session.scalars(
+        select(Requirement).where(
+            Requirement.analysis_id == analysis_id,
+            Requirement.is_active == True,  # noqa: E712
+        )
+    ).all()
+    analysis = db_session.get(Analysis, analysis_id)
+    if analysis:
+        analysis.batch_score = (
+            round(sum(r.total_score for r in active_reqs) / len(active_reqs), 1)
+            if active_reqs
+            else 0.0
+        )
+    db_session.commit()
+    return True
+
+
+def restore_duplicate_requirement(
+    db_session,
+    project_id: int,
+    analysis_id: int,
+    req_id: str,
+) -> bool:
+    """Restore a previously removed duplicate requirement and remove its persisted suppression."""
+    req = db_session.scalars(
+        select(Requirement).where(
+            Requirement.analysis_id == analysis_id,
+            Requirement.req_id == req_id,
+        )
+    ).first()
+    if not req:
+        return False
+    req.is_active = True
+
+    existing = db_session.scalars(
+        select(DuplicateRemoval).where(
+            DuplicateRemoval.project_id == project_id,
+            DuplicateRemoval.normalized_text == req.normalized_text,
+        )
+    ).first()
+    if existing:
+        db_session.delete(existing)
+
+    active_reqs = db_session.scalars(
+        select(Requirement).where(
+            Requirement.analysis_id == analysis_id,
+            Requirement.is_active == True,  # noqa: E712
+        )
+    ).all()
+    analysis = db_session.get(Analysis, analysis_id)
+    if analysis:
+        analysis.batch_score = (
+            round(sum(r.total_score for r in active_reqs) / len(active_reqs), 1)
+            if active_reqs
+            else 0.0
+        )
+    db_session.commit()
+    return True
 
 

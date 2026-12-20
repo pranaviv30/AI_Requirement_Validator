@@ -1,0 +1,58 @@
+# ReqVerify Configuration
+DUPLICATE_SIMILARITY_DEFAULT: 0.78
+MAX_NLI_PAIRS: 200
+NLI_CONTRADICTION_THRESHOLD: 0.70
+use_reference_data: false
+use_known_results: false
+rule_version: "2026-12-19.1"
+
+# Dependency Judge (Ollama - active)
+dependency_judge_enabled: false
+dependency_judge_backend: "ollama"
+dependency_judge_host: "http://127.0.0.1:11434"
+dependency_judge_model: "qwen2.5:1.5b"
+dependency_judge_temperature: 0
+dependency_judge_max_tokens: 200
+
+# Previous Transformers settings (disabled; set dependency_judge_backend: "transformers" to switch back)
+# dependency_judge_transformers_model: "Qwen/Qwen2.5-1.5B-Instruct"
+# dependency_judge_transformers_dtype: "float32"
+# dependency_judge_transformers_device: "cpu"
+
+dependency_detectors:
+  - name: "rule_needs_produces"
+    enabled: true
+    class: "detectors.rule_needs_produces.RuleNeedsProducesDetector"
+    version: "1.0.0"
+    settings:
+      timeout_sec: 30.0
+
+  - name: "hf_local_nli"
+    enabled: false
+    class: "detectors.hf_local_nli.HFLocalNLIDetector"
+    version: "1.0.0"
+    settings:
+      model_name: "cross-encoder/nli-deberta-v3-base"
+      threshold: 0.5
+      timeout_sec: 30.0
+
+  - name: "ollama_local"
+    enabled: false
+    class: "detectors.ollama_local.OllamaLocalDetector"
+    version: "1.0.0"
+    settings:
+      host: "http://127.0.0.1:11434"
+      model: "qwen2.5:1.5b"
+      temperature: 0
+      max_tokens: 200
+      timeout_sec: 30.0
+
+  - name: "remote_llm"
+    enabled: false
+    class: "detectors.remote_llm.RemoteLLMDetector"
+    version: "1.0.0"
+    settings:
+      allow_outbound: false
+      api_key_env: "REQVERIFY_REMOTE_LLM_KEY"
+      timeout_sec: 30.0
+      warning: "Warning: requirement text leaves this machine when remote_llm is enabled."

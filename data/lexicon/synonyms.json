@@ -1,0 +1,11 @@
+{
+  "permission_wrappers": ["allow", "permit", "let", "enable"],
+  "action_groups": {
+    "grant_permission": ["allow", "permit", "let"],
+    "authenticate_login": ["log in", "login", "sign in", "sign on", "signin", "authenticate"],
+    "display_ui": ["display", "show", "view", "see"],
+    "create_item": ["create", "add", "make"],
+    "delete_item": ["delete", "remove"],
+    "update_item": ["update", "edit", "change", "reset"]
+  }
+}

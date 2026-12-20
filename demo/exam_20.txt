@@ -1,0 +1,20 @@
+The system shall allow an administrator to create an exam.
+The system shall allow a teacher to publish an exam after it is created.
+The system shall allow a student to log in to the exam portal.
+The system shall allow a logged-in student to take a published exam.
+The system shall allow a logged-in student to submit answers after taking an exam.
+The system shall store submitted answers for 365 days.
+The system shall calculate a score from the submitted answers within 2 seconds.
+The system shall display the score to the student after the score is calculated.
+The system shall send a result notification to the student within 5 minutes after the score is calculated.
+The system shall show a student's previous scores if they are available.
+The system shall lock a student account after 3 failed login attempts.
+The system shall encrypt all exam questions stored in the database.
+The system shall integrate with the university student information service through its API.
+The system shall provide an API that returns each student's enrolled courses.
+The system shall allow a teacher to add questions to an exam.
+The system shall allow a student to flag a question while taking an exam.
+The system shall allow an invigilator to view the live status of an exam.
+The system shall allow a student to view the score only after the teacher has released the results.
+The system shall allow a teacher to release exam results to students.
+The system shall allow an administrator to delete an exam.

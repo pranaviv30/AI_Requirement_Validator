@@ -1,0 +1,21 @@
+pair_id,req_id_a,req_id_b,label,label_status,notes
+PAIR-001,REQ-004,REQ-005,conflict,seed-unverified,Allow login without password vs require password
+PAIR-002,REQ-006,REQ-007,related,seed-unverified,Same behavior with different response limits (2s vs 5s)
+PAIR-003,REQ-008,REQ-009,none,seed-unverified,Encrypt passwords vs encrypt backup files (unrelated targets)
+PAIR-004,REQ-010,REQ-011,duplicate,seed-unverified,Student view attendance paraphrase
+PAIR-005,REQ-021,REQ-022,conflict,seed-unverified,Allow vs prevent password reset
+PAIR-006,REQ-023,REQ-024,duplicate,seed-unverified,Exact duplicate admin create user
+PAIR-007,REQ-031,REQ-032,conflict,seed-unverified,Enable vs disable 2FA
+PAIR-008,REQ-054,REQ-055,duplicate,seed-unverified,View profile paraphrase
+PAIR-009,REQ-056,REQ-057,conflict,seed-unverified,Session timeout vs no timeout
+PAIR-010,REQ-058,REQ-059,duplicate,seed-unverified,Login failure message paraphrase
+PAIR-011,REQ-036,REQ-037,related,seed-unverified,Different audit log retention periods (90 vs 30 days)
+PAIR-012,REQ-001,REQ-002,related,seed-unverified,Both about page/dashboard loading
+PAIR-013,REQ-001,REQ-027,none,seed-unverified,Dashboard load vs account lockout
+PAIR-014,REQ-012,REQ-025,none,seed-unverified,Password encryption vs PDF export
+PAIR-015,REQ-026,REQ-041,none,seed-unverified,API search vs chart rendering
+PAIR-016,REQ-029,REQ-050,none,seed-unverified,Uptime SLA vs database recovery
+PAIR-017,REQ-033,REQ-045,none,seed-unverified,Authentication vs API key hashing
+PAIR-018,REQ-047,REQ-052,none,seed-unverified,CSV grade download vs 10MB upload limit
+PAIR-019,REQ-010,REQ-054,none,seed-unverified,Attendance records vs profile details
+PAIR-020,REQ-003,REQ-048,none,seed-unverified,Validate/save record vs compress/scan file

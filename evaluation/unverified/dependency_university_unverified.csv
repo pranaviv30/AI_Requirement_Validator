@@ -1,0 +1,17 @@
+req_id,text,expected_targets,label_status
+REQ-001,The system shall allow an admissions officer to admit a student.,,seed-unverified
+REQ-002,The system shall allow an admitted student to activate a campus profile.,REQ-001,seed-unverified
+REQ-003,The system shall allow a department head to publish a course catalog.,,seed-unverified
+REQ-004,The system shall allow an activated student to search the course catalog.,REQ-002;REQ-003,seed-unverified
+REQ-005,The system shall allow an activated student to select courses from a searched course catalog.,REQ-002;REQ-003;REQ-004,seed-unverified
+REQ-006,The system shall allow a student to submit an enrolment request after courses are selected.,REQ-005,seed-unverified
+REQ-007,The system shall validate prerequisite grades before an enrolment request is approved.,REQ-006,seed-unverified
+REQ-008,The system shall allow an advisor to approve an enrolment request.,REQ-006,seed-unverified
+REQ-009,The system shall generate a class timetable after an enrolment request is approved.,REQ-008,seed-unverified
+REQ-010,The system shall allow a student to view a class timetable.,REQ-009,seed-unverified
+REQ-011,The system shall issue a tuition statement based on an approved enrolment request.,REQ-008,seed-unverified
+REQ-012,The system shall allow a student to drop a course using the class timetable.,REQ-009,seed-unverified
+REQ-013,The system shall display campus holiday dates on the notice board.,,seed-unverified
+REQ-014,The system shall back up all academic databases daily.,,seed-unverified
+REQ-015,The system shall provide keyboard navigation across all forms.,,seed-unverified
+REQ-016,The system shall enforce session timeouts after 30 minutes of inactivity.,,seed-unverified

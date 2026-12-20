@@ -1,20 +1,18 @@
-"""Build client-readable Word, Excel, CSV, and JSON requirements reports."""
+"""Build client-readable Word (.docx) and HTML preview requirements reports."""
 
-import csv
-import io
-import json
-import logging
-from time import perf_counter
+from collections import Counter
 from dataclasses import asdict
+from datetime import datetime
+import io
+import logging
 from typing import Any, Dict, List, Optional
 
 from conflict_detector import detailed_conflict_detection
 from duplicate_detector import duplicate_detection
-from quality_scorer import score_breakdown
+from improvement_generator import generate_suggestions
+from quality_scorer import plain_classification, plain_issue_meta, plain_issue_text, score_breakdown
 from requirement_classifier import classify_requirement
 from requirement_validator import validate_requirement_detailed
-from improvement_generator import generate_suggestions
-
 
 LOGGER = logging.getLogger(__name__)
 
@@ -48,23 +46,277 @@ def build_report(requirements, semantic_matches=None):
     }
 
 
+def _plain_status(req: Dict[str, Any]) -> str:
+    issues = req.get("issues") or []
+    raw_status = str(req.get("status") or "")
+    if not issues:
+        return "Compliant / Clear"
+    if raw_status in {
+        "Critical / Major Revisions",
+        "Needs rewrite",
+        "Needs decision",
+        "Needs rewriting",
+    }:
+        return "Critical / Major Revisions"
+    return "Minor Improvements"
+
+
+def _dependency_report_sentence(dep: Dict[str, Any]) -> str:
+    src = dep.get("source_id", "")
+    tgt = dep.get("target_id", "")
+    dtype = (dep.get("type") or "mandatory").lower()
+    if dtype == "data":
+        return f"{src} uses data created by {tgt}."
+    if dtype == "functional":
+        return f"{src} uses the result of {tgt}."
+    if dtype == "technical":
+        return f"{src} relies on a component provided by {tgt}."
+    if dtype == "optional":
+        return f"{src} can use {tgt} if it is available."
+    return f"{src} must be completed after {tgt}."
+
+
+def build_report_context(
+    analysis_data: Optional[Dict[str, Any]],
+    project_name: str = "ReqVerify Project",
+    traceability_metrics: Optional[Dict[str, Any]] = None,
+    rewrite_suggestions: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Build identical plain-language 9-section data for both DOCX and print preview."""
+    data = analysis_data or {}
+    reqs = list(data.get("requirements") or [])
+    score_info = data.get("score") or {}
+    overall_score = score_info.get("batch_score", score_info.get("final_score", 0))
+    date_str = datetime.now().strftime("%Y-%m-%d")
+
+    clear_count = 0
+    minor_count = 0
+    rewrite_count = 0
+    issue_req_counts: Counter = Counter()
+    review_rows: List[Dict[str, str]] = []
+    detailed_blocks: List[Dict[str, Any]] = []
+
+    for r in reqs:
+        rid = r.get("id", "")
+        rtext = r.get("text", "")
+        issues = r.get("issues") or []
+        status = _plain_status(r)
+        if status == "Compliant / Clear":
+            clear_count += 1
+        elif status == "Critical / Major Revisions":
+            rewrite_count += 1
+        else:
+            minor_count += 1
+
+        plain_issues = [plain_issue_text(i) for i in issues]
+        for pi in set(plain_issues):
+            issue_req_counts[pi] += 1
+
+        issue_lines: List[str] = []
+        evidence_items: List[str] = []
+        for i in issues:
+            meta = plain_issue_meta(i)
+            words_part = f" Evidence: {meta['words']}." if meta["words"] else ""
+            issue_lines.append(f"{meta['title']} ({meta['importance']}).{words_part} {meta['sentence']}")
+            if meta["words"]:
+                evidence_items.append(f"{meta['title']} (Evidence: {meta['words']})")
+            else:
+                evidence_items.append(meta["title"])
+
+        suggested_list: List[str] = []
+        if issues:
+            alts = (rewrite_suggestions or {}).get(rid) or generate_suggestions(rtext, issues)
+            for alt in (alts or []):
+                txt = alt.get("text", "") if isinstance(alt, dict) else str(alt)
+                if txt:
+                    suggested_list.append(txt)
+        suggested = suggested_list[0] if suggested_list else ""
+
+        review_rows.append({
+            "id": rid,
+            "text": rtext,
+            "status": status,
+            "missing": "; ".join(evidence_items) if evidence_items else "Clear. No changes suggested.",
+            "rewrite": suggested,
+        })
+        detailed_blocks.append({
+            "id": rid,
+            "text": rtext,
+            "classification": plain_classification(r.get("category", "")),
+            "issue_lines": issue_lines,
+            "suggested_list": suggested_list,
+        })
+
+    top_issues = [
+        f"{msg} (affects {cnt} {'requirement' if cnt == 1 else 'requirements'})."
+        for msg, cnt in issue_req_counts.most_common(5)
+    ]
+
+    groups = data.get("duplicate_groups") or {}
+    same_req = list(groups.get("same_requirement") or data.get("exact_duplicates") or [])
+    same_meaning = list(groups.get("same_meaning") or [])
+    duplicates_list = []
+    for d in same_req + same_meaning:
+        f_id = d.get("first_req_id") or f"REQ-{int(d.get('first_id', 0)):03d}"
+        s_id = d.get("second_req_id") or f"REQ-{int(d.get('second_id', 0)):03d}"
+        duplicates_list.append({
+            "first_id": f_id,
+            "second_id": s_id,
+            "first_text": d.get("first_text", ""),
+            "second_text": d.get("second_text", ""),
+            "sentence": f"{f_id} and {s_id} say the same thing.",
+        })
+
+    raw_conflicts = list(data.get("conflicts") or [])
+    conflicts_list = []
+    for c in raw_conflicts:
+        f_id = c.get("first_req_id") or f"REQ-{int(c.get('first_id', 0)):03d}"
+        s_id = c.get("second_req_id") or f"REQ-{int(c.get('second_id', 0)):03d}"
+        conflicts_list.append({
+            "first_id": f_id,
+            "second_id": s_id,
+            "first_text": c.get("first_text", ""),
+            "second_text": c.get("second_text", ""),
+            "sentence": f"{f_id} and {s_id}: {c.get('explanation', 'both cannot be met as written.')}",
+        })
+
+    raw_diff_limits = list(
+        groups.get("different_limits")
+        or (data.get("conflict_meta") or {}).get("related_different_limits")
+        or []
+    )
+    diff_limits_list = []
+    for dl in raw_diff_limits:
+        f_id = dl.get("first_req_id") or f"REQ-{int(dl.get('first_id', 0)):03d}"
+        s_id = dl.get("second_req_id") or f"REQ-{int(dl.get('second_id', 0)):03d}"
+        diff_limits_list.append(
+            f"{f_id} and {s_id}: {dl.get('evidence', '')}".strip(": ")
+        )
+
+    from traceability_service import _plain_dependency_sentence, _plain_link_type_label
+    deps_info = data.get("dependencies") or {}
+    direct_deps = list((traceability_metrics or {}).get("direct_dependencies") or deps_info.get("direct") or [])
+    transitive_deps = list((traceability_metrics or {}).get("transitive_dependencies") or deps_info.get("transitive") or [])
+    dep_rows = [
+        {
+            "source_id": d.get("source_id", ""),
+            "target_id": d.get("target_id", ""),
+            "type_label": _plain_link_type_label(d.get("type", "mandatory")),
+            "reason": _plain_dependency_sentence(d, is_direct=True),
+        }
+        for d in direct_deps
+    ]
+    dep_sentences = [r["reason"] for r in dep_rows]
+
+    impact_counts: Counter = Counter()
+    seen_affected: Dict[str, set] = {}
+    for d in direct_deps:
+        seen_affected.setdefault(d.get("target_id", ""), set()).add(d.get("source_id", ""))
+    for t in transitive_deps:
+        seen_affected.setdefault(t.get("target_id", ""), set()).add(t.get("source_id", ""))
+    for tgt, srcs in seen_affected.items():
+        if tgt:
+            impact_counts[tgt] = len(srcs)
+
+    top_impact = [
+        f"{rid} affects {cnt} other {'requirement' if cnt == 1 else 'requirements'}."
+        for rid, cnt in impact_counts.most_common(3)
+    ]
+    hub_count = sum(1 for _, cnt in impact_counts.items() if cnt >= 2)
+
+    linked_ids = set()
+    for d in direct_deps:
+        if d.get("source_id"):
+            linked_ids.add(d.get("source_id"))
+        if d.get("target_id"):
+            linked_ids.add(d.get("target_id"))
+    independent_reqs = [r.get("id", "") for r in reqs if r.get("id", "") and r.get("id", "") not in linked_ids]
+
+    pairs_checked = len(reqs) * (len(reqs) - 1) // 2
+    from config import DUPLICATE_SIMILARITY_DEFAULT
+    meaning_threshold = float(DUPLICATE_SIMILARITY_DEFAULT or 0.85)
+
+    dup_phrase = (
+        "no duplicates"
+        if not duplicates_list
+        else f"{len(duplicates_list)} {'duplicate' if len(duplicates_list) == 1 else 'duplicates'}"
+    )
+    cnf_phrase = (
+        "No contradictions"
+        if not conflicts_list
+        else f"{len(conflicts_list)} {'contradiction' if len(conflicts_list) == 1 else 'contradictions'}"
+    )
+    summary_paragraph = (
+        f"Overall score: {overall_score} out of 100 across {len(reqs)} "
+        f"{'requirement' if len(reqs) == 1 else 'requirements'}. "
+        f"Compliant / Clear: {clear_count}; Minor Improvements: {minor_count}; "
+        f"Critical / Major Revisions: {rewrite_count}. "
+        f"{cnf_phrase} and {dup_phrase} were found. "
+        f"{len(direct_deps)} {'dependency was' if len(direct_deps) == 1 else 'dependencies were'} identified; "
+        f"{hub_count} {'requirement is' if hub_count == 1 else 'requirements are'} needed by many others."
+    )
+
+    return {
+        "title": "Requirements Quality Report",
+        "project_name": project_name,
+        "date": date_str,
+        "requirement_count": len(reqs),
+        "overall_score": overall_score,
+        "summary_paragraph": summary_paragraph,
+        "top_issues": top_issues,
+        "detailed_blocks": detailed_blocks,
+        "review_rows": review_rows,
+        "duplicates": duplicates_list,
+        "conflicts": conflicts_list,
+        "duplicates_empty_text": (
+            f"No duplicates found. Checked {pairs_checked} pairs. "
+            f"Meaning threshold {meaning_threshold:.2f}."
+        ),
+        "conflicts_empty_text": f"No contradictions found. Checked {pairs_checked} pairs.",
+        "dep_rows": dep_rows,
+        "dependency_sentences": dep_sentences,
+        "top_impact": top_impact,
+        "independent_reqs": independent_reqs,
+        "footer_note": "This report was produced automatically. A person should review each suggestion before changes are made.",
+    }
+
+
+def _bold_header(cells, labels):
+    for idx, label in enumerate(labels):
+        cells[idx].text = label
+        for p in cells[idx].paragraphs:
+            for r in p.runs:
+                r.bold = True
+
+
 def report_docx(
     requirements,
     semantic_matches=None,
     rewrite_results=None,
     analysis_data=None,
     trace_links=None,
-    test_cases=None,
+    project_name="ReqVerify Project",
+    matrix_rows=None,
+    traceability_metrics=None,
 ):
-    """Create the latest analysis and rule-based suggestions as a DOCX."""
+    """Create the 9-section plain-language Word (.docx) Requirements Quality Report."""
     try:
         from docx import Document
-        from docx.enum.text import WD_BREAK
-        from docx.shared import Inches, Pt, RGBColor
+        from docx.shared import Inches, Pt
     except ImportError as exc:
         raise RuntimeError(
             "DOCX export needs python-docx. Install it in the project environment."
         ) from exc
+
+    if not analysis_data and requirements:
+        analysis_data = build_report(requirements, semantic_matches=semantic_matches)
+
+    ctx = build_report_context(
+        analysis_data,
+        project_name=project_name,
+        traceability_metrics=traceability_metrics,
+        rewrite_suggestions=rewrite_results,
+    )
 
     document = Document()
     normal = document.styles["Normal"]
@@ -73,468 +325,85 @@ def report_docx(
     document.sections[0].top_margin = Inches(0.65)
     document.sections[0].bottom_margin = Inches(0.65)
 
-    document.add_heading(
-        "AI-Based Software Requirements Analysis and Validation System",
-        level=0,
+    # 1. Title, date, project name, number of requirements analysed
+    document.add_heading(ctx["title"], level=0)
+    meta_p = document.add_paragraph(
+        f"Project: {ctx['project_name']}   |   Date: {ctx['date']}   |   "
+        f"Requirements analysed: {ctx['requirement_count']}   |   "
+        f"Overall score: {ctx['overall_score']} out of 100"
     )
-    document.add_heading("Requirements Analysis & Quality Audit Report", level=1)
+    meta_p.paragraph_format.space_after = Pt(6)
 
-    # Executive Summary Section if analysis_data or requirements exist
-    score_info = None
-    if analysis_data and isinstance(analysis_data, dict):
-        score_info = analysis_data.get("score")
-    if not score_info and requirements:
-        try:
-            score_info = score_breakdown(requirements)
-        except Exception:
-            score_info = None
+    # I. Executive summary & top issues to fix first
+    document.add_heading("I. Executive summary", level=1)
+    document.add_paragraph(ctx["summary_paragraph"])
+    document.add_heading("Top issues to fix first", level=2)
+    if ctx["top_issues"]:
+        for item in ctx["top_issues"]:
+            document.add_paragraph(item, style="List Bullet")
+    else:
+        document.add_paragraph("No issues were found.")
 
-    if score_info and isinstance(score_info, dict):
-        exec_p = document.add_paragraph()
-        exec_p.add_run("Executive Quality Summary").bold = True
-        exec_p.paragraph_format.space_after = Pt(2)
+    # II. Requirement review table
+    document.add_heading("II. Requirement review table", level=1)
+    if ctx["review_rows"]:
+        table = document.add_table(rows=1, cols=5)
+        table.style = "Table Grid"
+        _bold_header(table.rows[0].cells, ["ID", "Requirement", "Status", "Issues with evidence", "Suggested improvement"])
+        for row in ctx["review_rows"]:
+            cells = table.add_row().cells
+            cells[0].text = row["id"]
+            cells[1].text = row["text"]
+            cells[2].text = row["status"]
+            cells[3].text = row["missing"]
+            cells[4].text = row["rewrite"] or "No change needed"
+    else:
+        document.add_paragraph("No requirements analysed.")
 
-        summary_table = document.add_table(rows=1, cols=4)
-        summary_table.style = "Table Grid"
-        hdr_cells = summary_table.rows[0].cells
-        hdr_cells[0].text = "Batch Score"
-        hdr_cells[1].text = "Letter Grade"
-        hdr_cells[2].text = "Total Requirements"
-        hdr_cells[3].text = "Total Penalties"
-        for cell in hdr_cells:
-            for p in cell.paragraphs:
-                for r in p.runs:
-                    r.bold = True
+    # III. Duplicates and contradictions
+    document.add_heading("III. Duplicates and contradictions", level=1)
+    document.add_heading("Duplicates", level=2)
+    if ctx["duplicates"]:
+        for d in ctx["duplicates"]:
+            document.add_paragraph(d["sentence"], style="List Bullet")
+    else:
+        document.add_paragraph(ctx["duplicates_empty_text"])
+    document.add_heading("Contradictions", level=2)
+    if ctx["conflicts"]:
+        for c in ctx["conflicts"]:
+            document.add_paragraph(c["sentence"], style="List Bullet")
+    else:
+        document.add_paragraph(ctx["conflicts_empty_text"])
 
-        row_cells = summary_table.add_row().cells
-        row_cells[0].text = f"{score_info.get('batch_score', score_info.get('final_score', 'N/A'))}/100"
-        row_cells[1].text = str(score_info.get("grade", "N/A"))
-        row_cells[2].text = str(len(requirements))
-        row_cells[3].text = str(score_info.get("total_penalty", 0))
+    # IV. Dependencies and traceability
+    document.add_heading("IV. Dependencies and traceability", level=1)
+    if ctx["dep_rows"]:
+        dtable = document.add_table(rows=1, cols=4)
+        dtable.style = "Table Grid"
+        _bold_header(dtable.rows[0].cells, ["Requirement", "Depends on", "Type", "Reason"])
+        for drow in ctx["dep_rows"]:
+            cells = dtable.add_row().cells
+            cells[0].text = drow["source_id"]
+            cells[1].text = drow["target_id"]
+            cells[2].text = drow["type_label"]
+            cells[3].text = drow["reason"]
+    else:
+        document.add_paragraph("None found.")
+    if ctx["top_impact"]:
+        document.add_heading("Bottlenecks", level=2)
+        for ti in ctx["top_impact"]:
+            document.add_paragraph(ti, style="List Bullet")
+    document.add_heading("Independent requirements", level=2)
+    if ctx["independent_reqs"]:
+        document.add_paragraph(", ".join(ctx["independent_reqs"]))
+    else:
+        document.add_paragraph("No independent requirements found.")
 
-        # Dimension scores
-        dim_scores = score_info.get("dimension_scores", {})
-        if dim_scores:
-            dim_p = document.add_paragraph()
-            dim_p.paragraph_format.space_before = Pt(6)
-            dim_p.add_run("ISO/IEC 25010 Quality Dimension Scores:").bold = True
-            dim_table = document.add_table(rows=1, cols=len(dim_scores))
-            dim_table.style = "Table Grid"
-            d_hdr = dim_table.rows[0].cells
-            for idx, (dim_name, val) in enumerate(dim_scores.items()):
-                d_hdr[idx].text = dim_name.capitalize()
-                for p in d_hdr[idx].paragraphs:
-                    for r in p.runs:
-                        r.bold = True
-            d_row = dim_table.add_row().cells
-            for idx, (dim_name, val) in enumerate(dim_scores.items()):
-                d_row[idx].text = f"{val:.1f}%"
+    # 9. Short note at the end
+    note_p = document.add_paragraph(ctx["footer_note"])
+    note_p.paragraph_format.space_before = Pt(12)
 
-        document.add_paragraph().paragraph_format.space_after = Pt(8)
-
-    # Detailed Requirements Section
-    for index, text in enumerate(requirements, start=1):
-        issues = validate_requirement_detailed(text)
-        classification = classify_requirement(text)
-        document.add_heading(f"REQ-{index:03}", level=2)
-
-        paragraph = document.add_paragraph()
-        label = paragraph.add_run("Original Requirement: ")
-        label.bold = True
-        paragraph.add_run(text)
-        paragraph.paragraph_format.space_after = Pt(4)
-
-        paragraph = document.add_paragraph()
-        label = paragraph.add_run("Issue Specification: ")
-        label.bold = True
-        if issues:
-            for issue_index, issue in enumerate(issues):
-                if issue_index:
-                    paragraph.add_run("; ")
-                issue_run = paragraph.add_run(
-                    f"{issue['issue_type']} ({issue['severity']})"
-                )
-                issue_run.bold = True
-                details = []
-                if issue.get("explanation"):
-                    details.append(issue["explanation"])
-                if issue.get("evidence"):
-                    details.append(f"Evidence: {issue['evidence']}")
-                if details:
-                    paragraph.add_run(" - " + ". ".join(details))
-        else:
-            paragraph.add_run("No issues detected.")
-        paragraph.paragraph_format.space_after = Pt(4)
-
-        paragraph = document.add_paragraph()
-        label = paragraph.add_run("Requirement Classification: ")
-        label.bold = True
-        paragraph.add_run(str(classification))
-        paragraph.paragraph_format.space_after = Pt(4)
-
-        paragraph = document.add_paragraph()
-        label = paragraph.add_run("Suggested Improvement:")
-        label.bold = True
-        paragraph.paragraph_format.space_after = Pt(2)
-
-        generation_error = None
-        suggestions = (rewrite_results or {}).get(f"REQ-{index:03}", [])
-        if issues and not suggestions:
-            generation_started = perf_counter()
-            try:
-                suggestions = generate_suggestions(text, issues)
-                if suggestions and isinstance(rewrite_results, dict):
-                    rewrite_results[f"REQ-{index:03}"] = suggestions
-            except RuntimeError as exc:
-                LOGGER.exception(
-                    "Rule-based rewrite suggestion failed while building DOCX for %r",
-                    text,
-                )
-                generation_error = str(exc)
-            LOGGER.info(
-                "DOCX rewrite generation: requirement=%03d elapsed=%.3fs suggestions=%d",
-                index,
-                perf_counter() - generation_started,
-                len(suggestions),
-            )
-
-        if suggestions:
-            for suggestion in suggestions:
-                item = document.add_paragraph(style="List Number")
-                item.add_run(suggestion["text"])
-                item.paragraph_format.space_after = Pt(2)
-        elif generation_error:
-            status = document.add_paragraph()
-            status.add_run("Rewrite generation status: ").bold = True
-            status.add_run(generation_error)
-            status.paragraph_format.space_after = Pt(2)
-            unavailable = document.add_paragraph(
-                "No suggestion could be prepared for the detected issues."
-            )
-            unavailable.paragraph_format.space_after = Pt(8)
-        elif issues:
-            unavailable = document.add_paragraph(
-                "No suggestion could be prepared for the detected issues."
-            )
-            unavailable.paragraph_format.space_after = Pt(8)
-        else:
-            document.add_paragraph(
-                "No issue-specific generated rewrite is required."
-            )
-
-        if index < len(requirements):
-            divider = document.add_paragraph()
-            divider.paragraph_format.space_after = Pt(6)
-            divider.add_run("-" * 70)
-            divider.add_run().add_break(WD_BREAK.LINE)
-
-    # Optional Test Cases Appendix
-    if test_cases:
-        document.add_heading("Appendix: Generated Test Cases (BDD)", level=1)
-        for tc in test_cases:
-            p = document.add_paragraph()
-            p.add_run(f"[{tc.get('req_id', '')}] {tc.get('title', 'Test Case')}").bold = True
-            p.paragraph_format.space_after = Pt(2)
-            document.add_paragraph(f"Given {tc.get('given_clause', tc.get('given', ''))}")
-            document.add_paragraph(f"When {tc.get('when_clause', tc.get('when', ''))}")
-            document.add_paragraph(f"Then {tc.get('then_clause', tc.get('then', ''))}")
-
-    # Optional Traceability Appendix
-    if trace_links:
-        document.add_heading("Appendix: Traceability Matrix", level=1)
-        tl_table = document.add_table(rows=1, cols=4)
-        tl_table.style = "Table Grid"
-        tl_hdr = tl_table.rows[0].cells
-        tl_hdr[0].text = "Source ID"
-        tl_hdr[1].text = "Target ID"
-        tl_hdr[2].text = "Link Type"
-        tl_hdr[3].text = "Description"
-        for cell in tl_hdr:
-            for p in cell.paragraphs:
-                for r in p.runs:
-                    r.bold = True
-        for link in trace_links:
-            row = tl_table.add_row().cells
-            row[0].text = str(link.get("source_req_id", link.get("source_id", "")))
-            row[1].text = str(link.get("target_req_id", link.get("target_id", "")))
-            row[2].text = str(link.get("link_type", ""))
-            row[3].text = str(link.get("description", ""))
-
-    return _document_bytes(document)
-
-
-def report_xlsx(
-    analysis_data: Dict[str, Any],
-    trace_links: Optional[List[Dict[str, Any]]] = None,
-    test_cases: Optional[List[Dict[str, Any]]] = None,
-) -> bytes:
-    """Generate an Excel workbook report with formatted tabs."""
-    try:
-        from openpyxl import Workbook
-        from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-    except ImportError as exc:
-        raise RuntimeError("openpyxl is required for Excel exports.") from exc
-
-    wb = Workbook()
-    # Default sheet
-    ws_summary = wb.active
-    ws_summary.title = "Summary"
-
-    header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
-    header_fill = PatternFill(start_color="1E293B", end_color="1E293B", fill_type="solid")
-    subhdr_fill = PatternFill(start_color="334155", end_color="334155", fill_type="solid")
-    thin_border = Border(
-        left=Side(style="thin", color="CBD5E1"),
-        right=Side(style="thin", color="CBD5E1"),
-        top=Side(style="thin", color="CBD5E1"),
-        bottom=Side(style="thin", color="CBD5E1"),
-    )
-
-    score_info = analysis_data.get("score", {})
-    reqs = analysis_data.get("requirements", [])
-    exact_dups = analysis_data.get("exact_duplicates", [])
-    semantic_dups = analysis_data.get("semantic_duplicates", []) or []
-    conflicts = analysis_data.get("conflicts", [])
-
-    # 1. Summary Sheet
-    ws_summary["A1"] = "ReqVerify Quality Audit Summary"
-    ws_summary["A1"].font = Font(name="Calibri", size=16, bold=True, color="0F172A")
-    ws_summary.append([])
-
-    ws_summary.append(["Metric", "Value"])
-    summary_rows = [
-        ("Total Requirements", len(reqs)),
-        ("Batch Quality Score", f"{score_info.get('batch_score', score_info.get('final_score', 0.0))}/100"),
-        ("Letter Grade", score_info.get("grade", "N/A")),
-        ("Total Quality Penalties", score_info.get("total_penalty", 0)),
-        ("Exact Duplicate Pairs", len(exact_dups)),
-        ("Semantic Duplicate Pairs", len(semantic_dups)),
-        ("Conflict Pairs Detected", len(conflicts)),
-        ("Test Cases Generated", len(test_cases or [])),
-        ("Traceability Links", len(trace_links or [])),
-    ]
-    for row in summary_rows:
-        ws_summary.append(list(row))
-
-    # Dimension Breakdown in Summary
-    ws_summary.append([])
-    ws_summary.append(["ISO/IEC 25010 Quality Dimension", "Mean Score (%)"])
-    dim_scores = score_info.get("dimension_scores", {})
-    for dim_name, val in dim_scores.items():
-        ws_summary.append([dim_name.capitalize(), val])
-
-    # Style Summary Sheet
-    for row in ws_summary.iter_rows(min_row=3, max_col=2):
-        for cell in row:
-            cell.border = thin_border
-            if cell.row in [3, len(summary_rows) + 5]:
-                cell.font = header_font
-                cell.fill = header_fill
-
-    # 2. Requirements Sheet
-    ws_reqs = wb.create_sheet(title="Requirements")
-    req_headers = [
-        "Requirement ID", "Category", "Requirement Text", "Quality Score",
-        "Grade", "Clarity", "Completeness", "Testability", "Atomicity",
-        "Uniqueness", "Consistency"
-    ]
-    ws_reqs.append(req_headers)
-    req_scores_map = {r["requirement_id"]: r for r in score_info.get("requirement_scores", [])}
-
-    for idx, r in enumerate(reqs, start=1):
-        r_score = req_scores_map.get(idx, {})
-        d_scores = r_score.get("dimension_scores", {})
-        score_val = r_score.get("score")
-        if score_val is None:
-            raw_s = r.get("score", 100.0)
-            score_val = raw_s.get("overall_score", 100.0) if isinstance(raw_s, dict) else raw_s
-
-        grade_val = r_score.get("grade")
-        if grade_val is None:
-            raw_s = r.get("score")
-            grade_val = raw_s.get("grade") if isinstance(raw_s, dict) else r.get("grade", "A")
-
-        ws_reqs.append([
-            r.get("id", f"REQ-{idx:03}"),
-            r.get("category", "General"),
-            r.get("text", ""),
-            score_val,
-            grade_val,
-            d_scores.get("clarity", 100.0),
-            d_scores.get("completeness", 100.0),
-            d_scores.get("testability", 100.0),
-            d_scores.get("atomicity", 100.0),
-            d_scores.get("uniqueness", 100.0),
-            d_scores.get("consistency", 100.0),
-        ])
-
-    for cell in ws_reqs[1]:
-        cell.font = header_font
-        cell.fill = header_fill
-
-    # 3. Issues Sheet
-    ws_issues = wb.create_sheet(title="Issues")
-    issue_headers = ["Requirement ID", "Rule ID", "Issue Type", "Severity", "Evidence", "Explanation", "Suggestion", "Penalty"]
-    ws_issues.append(issue_headers)
-    for r in reqs:
-        req_id = r.get("id", "")
-        for iss in r.get("issues", []):
-            ws_issues.append([
-                req_id,
-                iss.get("rule_id", "AMB-01"),
-                iss.get("issue_type", "Ambiguity"),
-                iss.get("severity", "medium"),
-                iss.get("evidence", ""),
-                iss.get("explanation", ""),
-                iss.get("suggestion", ""),
-                iss.get("penalty", 0.0),
-            ])
-    for cell in ws_issues[1]:
-        cell.font = header_font
-        cell.fill = header_fill
-
-    # 4. Duplicates Sheet
-    ws_dups = wb.create_sheet(title="Duplicates")
-    dup_headers = ["Req 1 ID", "Req 2 ID", "Type", "Similarity", "Decision", "Reason"]
-    ws_dups.append(dup_headers)
-    for dup in exact_dups:
-        ws_dups.append([
-            dup.get("first_req_id", dup.get("first_id", "")),
-            dup.get("second_req_id", dup.get("second_id", "")),
-            "Exact",
-            1.0,
-            dup.get("decision", "Exact Duplicate"),
-            dup.get("reason", "Identical normalized text"),
-        ])
-    for sdup in semantic_dups:
-        ws_dups.append([
-            sdup.get("first_req_id", sdup.get("first_id", "")),
-            sdup.get("second_req_id", sdup.get("second_id", "")),
-            "Semantic",
-            sdup.get("similarity_score", sdup.get("similarity", 0.0)),
-            sdup.get("decision", "Potential Duplicate"),
-            sdup.get("reason", ""),
-        ])
-    for cell in ws_dups[1]:
-        cell.font = header_font
-        cell.fill = header_fill
-
-    # 5. Conflicts Sheet
-    ws_cnfs = wb.create_sheet(title="Conflicts")
-    cnf_headers = ["Req 1 ID", "Req 2 ID", "Category", "Conflict Type", "Evidence", "Explanation"]
-    ws_cnfs.append(cnf_headers)
-    for cnf in conflicts:
-        ws_cnfs.append([
-            cnf.get("first_req_id", cnf.get("first_id", "")),
-            cnf.get("second_req_id", cnf.get("second_id", "")),
-            cnf.get("category", "General"),
-            cnf.get("conflict_type", "rule"),
-            cnf.get("evidence", ""),
-            cnf.get("explanation", ""),
-        ])
-    for cell in ws_cnfs[1]:
-        cell.font = header_font
-        cell.fill = header_fill
-
-    # 6. Test Cases Sheet
-    if test_cases:
-        ws_tc = wb.create_sheet(title="Test Cases")
-        tc_headers = ["Test ID", "Requirement ID", "Title", "Given", "When", "Then", "Status", "Boundaries"]
-        ws_tc.append(tc_headers)
-        for tc in test_cases:
-            b_str = ""
-            if tc.get("boundary_values"):
-                b_str = str(tc.get("boundary_values"))
-            ws_tc.append([
-                tc.get("id", ""),
-                tc.get("req_id", ""),
-                tc.get("title", ""),
-                tc.get("given_clause", tc.get("given", "")),
-                tc.get("when_clause", tc.get("when", "")),
-                tc.get("then_clause", tc.get("then", "")),
-                tc.get("status", "DRAFT"),
-                b_str,
-            ])
-        for cell in ws_tc[1]:
-            cell.font = header_font
-            cell.fill = header_fill
-
-    # 7. Traceability Sheet
-    if trace_links:
-        ws_tl = wb.create_sheet(title="Traceability")
-        tl_headers = ["Link ID", "Source ID", "Target ID", "Link Type", "Description", "Status"]
-        ws_tl.append(tl_headers)
-        for link in trace_links:
-            ws_tl.append([
-                link.get("id", ""),
-                link.get("source_req_id", link.get("source_id", "")),
-                link.get("target_req_id", link.get("target_id", "")),
-                link.get("link_type", ""),
-                link.get("description", ""),
-                link.get("status", "active"),
-            ])
-        for cell in ws_tl[1]:
-            cell.font = header_font
-            cell.fill = header_fill
-
-    # Auto-adjust column widths across all sheets
-    for sheet in wb.worksheets:
-        for col in sheet.columns:
-            max_len = max(len(str(cell.value or "")) for cell in col)
-            col_letter = col[0].column_letter
-            sheet.column_dimensions[col_letter].width = min(max(max_len + 3, 12), 60)
-
-    output = io.BytesIO()
-    wb.save(output)
-    return output.getvalue()
-
-
-def report_csv(analysis_data: Dict[str, Any]) -> str:
-    """Generate CSV string containing requirements, categories, quality scores, and issues."""
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow([
-        "Requirement ID", "Category", "Requirement Text", "Quality Score",
-        "Grade", "Issues Count", "Issues Summary"
-    ])
-    score_info = analysis_data.get("score", {})
-    req_scores_map = {r["requirement_id"]: r for r in score_info.get("requirement_scores", [])}
-
-    for idx, req in enumerate(analysis_data.get("requirements", []), start=1):
-        r_score = req_scores_map.get(idx, {})
-        score_val = r_score.get("score")
-        if score_val is None:
-            raw_s = req.get("score", 100.0)
-            score_val = raw_s.get("overall_score", 100.0) if isinstance(raw_s, dict) else raw_s
-
-        grade_val = r_score.get("grade")
-        if grade_val is None:
-            raw_s = req.get("score")
-            grade_val = raw_s.get("grade") if isinstance(raw_s, dict) else req.get("grade", "A")
-
-        issues = req.get("issues", [])
-        issues_summary = "; ".join(
-            f"{i.get('rule_id', '')} {i.get('issue_type', '')} ({i.get('severity', '')})"
-            for i in issues
-        )
-        writer.writerow([
-            req.get("id", f"REQ-{idx:03}"),
-            req.get("category", "General"),
-            req.get("text", ""),
-            score_val,
-            grade_val,
-            len(issues),
-            issues_summary,
-        ])
-    return output.getvalue()
-
-
-def report_json(analysis_data: Dict[str, Any]) -> str:
-    """Generate full JSON serialized export string."""
-    return json.dumps(analysis_data, indent=2, default=str)
-
-
-def _document_bytes(document):
-    output = io.BytesIO()
-    document.save(output)
-    return output.getvalue()
+    buf = io.BytesIO()
+    document.save(buf)
+    buf.seek(0)
+    return buf.getvalue()

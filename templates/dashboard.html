@@ -1,17 +1,22 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="hero-banner">
-    <div><p class="eyebrow">RESEARCH WORKSPACE</p><h2>Turn requirement text into evidence.</h2><p>Upload a document or paste requirements to inspect quality, duplicates and conflicts.</p></div>
+    <div>
+        <h2>Dashboard</h2>
+        <p>Overview of the current requirement set.</p>
+    </div>
     <a class="button light" href="{{ url_for('analyze') }}">Start analysis →</a>
 </section>
 {% if analysis %}
+{% set clean_count = analysis.requirements | selectattr('status', 'equalto', 'No issues found.') | list | length %}
 <section class="metric-grid">
+    <div class="metric-card"><span>Overall score</span><strong>{{ analysis.score.final_score }}/100</strong></div>
     <div class="metric-card"><span>Requirements</span><strong>{{ analysis.requirements|length }}</strong></div>
-    <div class="metric-card"><span>Heuristic score</span><strong>{{ analysis.score.final_score }}/100</strong></div>
-    <div class="metric-card"><span>Exact duplicates</span><strong>{{ analysis.exact_duplicates|length }}</strong></div>
-    <div class="metric-card"><span>Conflicts</span><strong>{{ analysis.conflicts|length }}</strong></div>
+    <div class="metric-card"><span>No issues</span><strong>{{ clean_count }}</strong></div>
+    <div class="metric-card"><span>Possible duplicates</span><strong>{{ (analysis.exact_duplicates|length) + ((analysis.semantic_duplicates or [])|length) }}</strong></div>
+    <div class="metric-card"><span>Contradictions</span><strong>{{ analysis.conflicts|length }}</strong></div>
 </section>
-<section class="panel"><div class="section-heading"><div><p class="eyebrow">LATEST ANALYSIS</p><h3>Category distribution</h3></div><a href="{{ url_for('results') }}">View details →</a></div>
+<section class="panel"><div class="section-heading"><div><h3>Types of requirements</h3></div><a href="{{ url_for('results') }}">View details →</a></div>
 <div class="category-list">{% for category, count in analysis.category_counts.items() %}<div class="category-row"><span>{{ category }}</span><span class="bar"><i style="width: {{ (count / analysis.requirements|length * 100)|round }}%"></i></span><strong>{{ count }}</strong></div>{% endfor %}</div></section>
 {% else %}
 <section class="empty-state"><div class="empty-icon">✦</div><h2>No analysis yet</h2><p>Your latest results will appear here after you analyze a requirement set.</p><a class="button primary" href="{{ url_for('analyze') }}">Analyze requirements</a></section>

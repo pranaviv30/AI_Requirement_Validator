@@ -1,116 +1,381 @@
 {% extends "base.html" %}
-
 {% block content %}
+<style>
+.trace-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:12px; margin-bottom:18px; }
+.trace-card { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+.trace-card .label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+.trace-card .value { font-size:22px; font-weight:700; color:var(--ink); }
+.cycle-alert { border:1px solid var(--cycle-border); background:var(--cycle-bg); color:var(--cycle-ink); border-radius:12px; padding:12px 16px; margin-bottom:14px; font-weight:600; }
+.nxn-legend { display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin:10px 0 12px; font-size:13px; color:var(--ink); }
+.nxn-key { display:inline-flex; align-items:center; gap:6px; }
+.nxn-box { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:6px; font-weight:700; font-size:12px; border:1px solid var(--line); }
+.nxn-D { background:var(--nxn-d-bg); color:var(--nxn-d-ink); }
+.nxn-diag { background:var(--nxn-diag-bg); color:var(--nxn-diag-ink); font-weight:700; }
+.nxn-scroll { overflow:auto; max-height:540px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
+.nxn-table { border-collapse:separate; border-spacing:0; font-size:12px; color:var(--ink); }
+.nxn-table th, .nxn-table td { border-right:1px solid var(--line); border-bottom:1px solid var(--line); text-align:center; padding:4px 6px; min-width:44px; height:32px; color:var(--ink); }
+.nxn-table thead th { position:sticky; top:0; z-index:2; background:var(--surface-2); color:var(--ink); font-weight:600; white-space:nowrap; }
+.nxn-table tbody th { position:sticky; left:0; z-index:1; background:var(--surface-2); color:var(--ink); text-align:left; font-weight:600; white-space:nowrap; padding:4px 10px; }
+.nxn-table thead th:first-child { left:0; z-index:3; }
+.nxn-cell-btn { width:100%; height:100%; border:0; border-radius:4px; font-weight:700; font-size:12px; cursor:pointer; }
+.nxn-detail-card { margin-top:14px; padding:14px 16px; border:1px solid var(--line); border-left:4px solid var(--primary); border-radius:12px; background:var(--surface-2); color:var(--ink); }
+.nxn-quote-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:10px; }
+.nxn-quote-box { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:10px; font-size:13px; }
+.waves-grid { display:flex; flex-wrap:nowrap; overflow-x:auto; gap:12px; padding-bottom:6px; }
+.wave-card { flex:0 0 210px; min-width:190px; background:var(--surface-2); border:1px solid var(--line); border-radius:12px; padding:12px; }
+.wave-card h4 { margin:0 0 10px; font-size:14px; }
+.wave-item { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:8px; font-size:13px; }
+.impact-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:12px; }
+@media(max-width:760px) { .impact-grid, .nxn-quote-grid { grid-template-columns:1fr; } }
+.trace-filters { display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:16px; }
+.trace-filters .field { display:flex; flex-direction:column; gap:4px; min-width:160px; }
+.trace-filters input, .trace-filters select { padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); }
+.cycle-badge { display:inline-block; padding:2px 8px; border-radius:12px; background:var(--cycle-bg); color:var(--cycle-ink); font-size:12px; font-weight:600; }
+.dep-canvas-wrap { overflow:auto; max-height:600px; border:1px solid var(--line); border-radius:12px; background:var(--surface); position:relative; }
+</style>
+
 <section class="page-intro">
-    <div class="intro-header-row">
-        <div>
-            <p class="eyebrow">REQUIREMENTS TRACEABILITY</p>
-            <h2>Traceability Matrix & Link Management</h2>
-            <p>Establish bidirectional trace links between requirements, tests, derived artifacts, and conflict pairs to verify test coverage and avoid orphan artifacts.</p>
-        </div>
-        <div class="header-actions">
-            <a class="button secondary" href="{{ url_for('export_traceability') }}">Export Matrix (CSV)</a>
-        </div>
-    </div>
+    <h2>Traceability &amp; Dependencies</h2>
+    <p>Directed dependencies between requirements. Rows show the requirement being implemented; columns show the requirement it depends on.</p>
 </section>
 
-{% if metrics %}
-<section class="metrics-summary-bar">
-    <div class="metric-box">
-        <span class="metric-num">{{ metrics.coverage_pct }}%</span>
-        <span class="metric-label">Verification Coverage</span>
+{% if metrics.total_requirements == 0 %}
+<div class="empty-state compact">
+    <h3>Analyze requirements first.</h3>
+    <p>Run an analysis to view the dependency matrix and impact summary.</p>
+</div>
+{% else %}
+
+{% for cyc in metrics.cycles %}
+<div class="cycle-alert">{{ cyc.message }}</div>
+{% endfor %}
+
+<section class="trace-cards">
+    <div class="trace-card"><span class="label">Total dependencies</span><span class="value">{{ metrics.direct_dependencies_count }}</span></div>
+    <div class="trace-card"><span class="label">Starting requirements</span><span class="value">{{ metrics.starting_requirements_count }}</span></div>
+    <div class="trace-card"><span class="label">Biggest bottlenecks</span><span class="value" style="font-size:16px;">{{ metrics.biggest_bottlenecks|join(', ') if metrics.biggest_bottlenecks else 'No bottlenecks' }}</span></div>
+    <a class="trace-card" href="{{ url_for('traceability', link_type='independent', impact_req=metrics.selected_impact_req) }}#impact-table" style="text-decoration:none; color:inherit; cursor:pointer;"><span class="label">Independent requirements</span><span class="value">{{ metrics.independent_requirements_count }}</span></a>
+    <div class="trace-card"><span class="label">Circular dependency alerts</span><span class="value">{{ metrics.circular_dependencies_count }}</span></div>
+</section>
+
+<section class="panel">
+    <h3>Dependency matrix ({{ metrics.nxn_matrix.n }} &times; {{ metrics.nxn_matrix.n }})</h3>
+    {% if not metrics.dependency_evaluated and metrics.dependency_notice %}
+    <p class="muted">{{ metrics.dependency_notice }}</p>
+    {% endif %}
+    <div class="nxn-legend">
+        <span class="nxn-key"><span class="nxn-box nxn-D">1</span> Dependency exists</span>
+        <span class="nxn-key"><span class="nxn-box">0</span> No direct dependency</span>
+        <span class="nxn-key"><span class="nxn-box nxn-diag">-</span> Same requirement</span>
     </div>
-    <div class="metric-box">
-        <span class="metric-num">{{ metrics.total_links }}</span>
-        <span class="metric-label">Total Active Links</span>
+
+    {% if not metrics.nxn_matrix.use_canvas %}
+    <div class="nxn-scroll">
+        <table class="nxn-table">
+            <thead>
+                <tr>
+                    <th>Implements \ Depends on</th>
+                    {% for col_id in metrics.nxn_matrix.ids %}
+                    <th>{{ col_id }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in metrics.nxn_matrix.rows %}
+                <tr>
+                    <th>{{ row.req_id }}</th>
+                    {% for cell in row.cells %}
+                        {% if cell and cell[0] == 'DIAG' %}
+                        <td class="nxn-diag">-</td>
+                        {% elif cell and cell[0] == 'NE' %}
+                        <td class="nxn-ne muted">Not evaluated</td>
+                        {% elif cell and cell[0] == '1' %}
+                        {% set col_id = metrics.nxn_matrix.ids[loop.index0] %}
+                        <td>
+                            <button
+                                type="button"
+                                class="nxn-cell-btn nxn-D"
+                                title="{{ cell[2] }}"
+                                data-pair="{{ row.req_id }}->{{ col_id }}"
+                                onclick="showMatrixDetail('{{ row.req_id }}->{{ col_id }}')"
+                            >1</button>
+                        </td>
+                        {% else %}
+                        <td>0</td>
+                        {% endif %}
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
-    <div class="metric-box">
-        <span class="metric-num">{{ metrics.total_requirements }}</span>
-        <span class="metric-label">Project Requirements</span>
+    {% else %}
+    <div class="dep-canvas-wrap">
+        <canvas id="dep-matrix-canvas"></canvas>
     </div>
-    <div class="metric-box">
-        <span class="metric-num">{{ metrics.untested_requirements|length }}</span>
-        <span class="metric-label">Untested Requirements</span>
-    </div>
-    <div class="metric-box">
-        <span class="metric-num">{{ metrics.orphan_links|length }}</span>
-        <span class="metric-label">Orphan Links</span>
+    {% endif %}
+
+    <div id="nxn-cell-detail" class="nxn-detail-card hidden"></div>
+</section>
+
+<script>
+var CELL_DETAILS = {{ metrics.cell_details | tojson }};
+function showMatrixDetail(pairKey) {
+    var box = document.getElementById("nxn-cell-detail");
+    if (!box) return;
+    var info = CELL_DETAILS[pairKey];
+    if (!info) {
+        box.classList.add("hidden");
+        return;
+    }
+    box.classList.remove("hidden");
+    box.innerHTML =
+        '<div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:6px;">' +
+            '<strong>' + info.source_id + ' &rarr; ' + info.target_id + '</strong>' +
+            '<span class="tag">' + info.link_type + '</span>' +
+        '</div>' +
+        '<p style="margin:0;">' + info.reason + '</p>' +
+        '<div class="nxn-quote-grid">' +
+            '<div class="nxn-quote-box"><strong>' + info.source_id + '</strong><p style="margin:4px 0 0;">' + info.source_quote + '</p></div>' +
+            '<div class="nxn-quote-box"><strong>' + info.target_id + '</strong><p style="margin:4px 0 0;">' + info.target_quote + '</p></div>' +
+        '</div>';
+}
+</script>
+
+{% if metrics.nxn_matrix.use_canvas %}
+<script>
+(function () {
+    var canvas = document.getElementById("dep-matrix-canvas");
+    if (!canvas) return;
+    var data = {{ metrics.nxn_matrix | tojson }};
+    var ids = data.ids || [];
+    var n = ids.length;
+    var cellSize = n > 120 ? 16 : 22;
+    var labelPad = 76;
+    var width = labelPad + n * cellSize + 8;
+    var height = labelPad + n * cellSize + 8;
+    canvas.width = width;
+    canvas.height = height;
+    var ctx = canvas.getContext("2d");
+
+    var directSet = {};
+    (data.canvas_direct || []).forEach(function (pair) {
+        directSet[pair[0] + "," + pair[1]] = true;
+    });
+
+    function drawMatrix() {
+        var cs = getComputedStyle(document.documentElement);
+        var bg = cs.getPropertyValue("--surface").trim() || "#ffffff";
+        var ink = cs.getPropertyValue("--ink").trim() || "#0f172a";
+        var line = cs.getPropertyValue("--line").trim() || "#cbd5e1";
+        var dBg = cs.getPropertyValue("--nxn-d-bg").trim() || "#dbeafe";
+        var dInk = cs.getPropertyValue("--nxn-d-ink").trim() || "#1e40af";
+        var diagBg = cs.getPropertyValue("--nxn-diag-bg").trim() || "#e2e8f0";
+        var diagInk = cs.getPropertyValue("--nxn-diag-ink").trim() || "#475569";
+
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, width, height);
+        ctx.font = "11px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        for (var i = 0; i < n; i++) {
+            ctx.fillStyle = ink;
+            ctx.textAlign = "right";
+            ctx.fillText(ids[i], labelPad - 6, labelPad + i * cellSize + cellSize / 2);
+
+            ctx.save();
+            ctx.translate(labelPad + i * cellSize + cellSize / 2, labelPad - 6);
+            ctx.rotate(-Math.PI / 2);
+            ctx.textAlign = "left";
+            ctx.fillText(ids[i], 0, 0);
+            ctx.restore();
+        }
+
+        ctx.textAlign = "center";
+        for (var r = 0; r < n; r++) {
+            for (var c = 0; c < n; c++) {
+                var x = labelPad + c * cellSize;
+                var y = labelPad + r * cellSize;
+                var key = r + "," + c;
+                if (r === c) {
+                    ctx.fillStyle = diagBg;
+                    ctx.fillRect(x, y, cellSize, cellSize);
+                    ctx.fillStyle = diagInk;
+                    ctx.fillText("-", x + cellSize / 2, y + cellSize / 2);
+                } else if (directSet[key]) {
+                    ctx.fillStyle = dBg;
+                    ctx.fillRect(x, y, cellSize, cellSize);
+                    ctx.fillStyle = dInk;
+                    ctx.fillText("1", x + cellSize / 2, y + cellSize / 2);
+                } else {
+                    ctx.fillStyle = ink;
+                    ctx.fillText("0", x + cellSize / 2, y + cellSize / 2);
+                }
+                ctx.strokeStyle = line;
+                ctx.strokeRect(x, y, cellSize, cellSize);
+            }
+        }
+    }
+    drawMatrix();
+    if (window.MutationObserver) {
+        new MutationObserver(drawMatrix).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    }
+    canvas.addEventListener("click", function (ev) {
+        var rect = canvas.getBoundingClientRect();
+        var col = Math.floor((ev.clientX - rect.left - labelPad) / cellSize);
+        var row = Math.floor((ev.clientY - rect.top - labelPad) / cellSize);
+        if (row >= 0 && col >= 0 && row < n && col < n) {
+            showMatrixDetail(ids[row] + "->" + ids[col]);
+        }
+    });
+})();
+</script>
+{% endif %}
+
+{% if metrics.build_waves %}
+<section class="panel">
+    <h3>Build order</h3>
+    <p class="muted" style="margin-top:0;">Requirements grouped into waves based on what must be ready first.</p>
+    <div class="waves-grid">
+        {% for wave in metrics.build_waves %}
+        <div class="wave-card">
+            <h4>{{ wave.label }}</h4>
+            {% for item in wave["items"] %}
+            <div class="wave-item">
+                <span class="req-id">{{ item.id }}</span>
+                <p style="margin:6px 0 0;">{{ item.text }}</p>
+            </div>
+            {% endfor %}
+        </div>
+        {% endfor %}
     </div>
 </section>
 {% endif %}
 
 <section class="panel">
-    <h3>Establish New Trace Link</h3>
-    <form class="trace-link-form" method="POST" action="{{ url_for('create_link') }}">
-        <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
-        <div class="form-row">
-            <div class="form-group">
-                <label for="source_req_id">Source Requirement ID</label>
-                <input type="text" id="source_req_id" name="source_req_id" placeholder="e.g. REQ-001" required>
-            </div>
-            <div class="form-group">
-                <label for="link_type">Relationship Type</label>
-                <select id="link_type" name="link_type" required>
-                    <option value="tested_by">tested_by (Test Case)</option>
-                    <option value="duplicate_of">duplicate_of (Identical/Semantic)</option>
-                    <option value="conflicts_with">conflicts_with (Contradiction)</option>
-                    <option value="derived_from">derived_from (Parent Requirement)</option>
-                    <option value="rewritten_from">rewritten_from (Improved Version)</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="target_req_id">Target Artifact / Requirement ID</label>
-                <input type="text" id="target_req_id" name="target_req_id" placeholder="e.g. TC-001 or REQ-002" required>
-            </div>
-            <div class="form-group grow">
-                <label for="description">Rationale / Description (Optional)</label>
-                <input type="text" id="description" name="description" placeholder="e.g. Validated by latency test suite">
-            </div>
-            <div class="form-group action-align">
-                <button class="button primary" type="submit">Create Link</button>
-            </div>
+    <h3>Impact query</h3>
+    <form method="get" action="{{ url_for('traceability') }}" class="trace-filters">
+        <input type="hidden" name="link_type" value="{{ link_type_filter }}">
+        <input type="hidden" name="q" value="{{ search_query }}">
+        <div class="field">
+            <label for="impact_req">Select requirement</label>
+            <select id="impact_req" name="impact_req" onchange="this.form.submit()">
+                {% for rid in metrics.active_req_ids %}
+                <option value="{{ rid }}" {% if metrics.selected_impact_req == rid %}selected{% endif %}>{{ rid }}</option>
+                {% endfor %}
+            </select>
         </div>
+        <button class="button outline" type="submit">Show impact</button>
     </form>
-</section>
 
-<section class="panel">
-    <h3>Traceability Link Registry</h3>
-    {% if links %}
-    <table class="data-table">
-        <thead>
-            <tr>
-                <th>Link ID</th>
-                <th>Source Artifact</th>
-                <th>Relationship</th>
-                <th>Target Artifact</th>
-                <th>Description</th>
-                <th>Status</th>
-                <th>Action</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for link in links %}
-            <tr>
-                <td><code>#{{ link.id }}</code></td>
-                <td><strong>{{ link.source_req_id }}</strong></td>
-                <td><span class="badge {{ link.link_type }}">{{ link.link_type }}</span></td>
-                <td><strong>{{ link.target_req_id }}</strong></td>
-                <td>{{ link.description or '—' }}</td>
-                <td><span class="status-indicator active">{{ link.status }}</span></td>
-                <td>
-                    <form method="POST" action="{{ url_for('delete_link', link_id=link.id) }}" onsubmit="return confirm('Delete this trace link?');">
-                        <input type="hidden" name="csrf_token" value="{{ session.get('csrf_token') }}">
-                        <button class="button danger small" type="submit">Delete</button>
-                    </form>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    {% else %}
-    <div class="empty-state">
-        <p>No trace links established yet. Use the form above to connect requirements or generate automated test cases.</p>
+    {% if metrics.selected_impact_req %}
+    <p><strong>If this requirement changes, review these requirements</strong> ({{ metrics.selected_impact_req }}):</p>
+    <div class="impact-grid">
+        <div>
+            <h4>Direct ({{ metrics.impact_result.direct|length }})</h4>
+            {% if metrics.impact_result.direct %}
+            <ul>
+                {% for d in metrics.impact_result.direct %}
+                <li><strong>{{ d.source_id }}</strong> needs {{ metrics.selected_impact_req }} directly.</li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="muted">No direct dependents.</p>
+            {% endif %}
+        </div>
+        <div>
+            <h4>Indirect ({{ metrics.impact_result.indirect|length }})</h4>
+            {% if metrics.impact_result.indirect %}
+            <ul>
+                {% for t in metrics.impact_result.indirect %}
+                <li><strong>{{ t.source_id }}</strong> is affected through {{ t.via or metrics.selected_impact_req }}.</li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="muted">No indirect dependents.</p>
+            {% endif %}
+        </div>
     </div>
     {% endif %}
 </section>
+
+<section class="panel" id="impact-table">
+    <h3>Impact &amp; traceability</h3>
+    <form method="get" action="{{ url_for('traceability') }}" class="trace-filters">
+        <input type="hidden" name="impact_req" value="{{ metrics.selected_impact_req }}">
+        <div class="field">
+            <label for="link_type">Filter</label>
+            <select id="link_type" name="link_type">
+                <option value="all" {% if link_type_filter == 'all' %}selected{% endif %}>All</option>
+                <option value="direct" {% if link_type_filter == 'direct' %}selected{% endif %}>Has prerequisites</option>
+                <option value="indirect" {% if link_type_filter == 'indirect' %}selected{% endif %}>Has indirect dependency</option>
+                <option value="independent" {% if link_type_filter == 'independent' %}selected{% endif %}>Independent</option>
+                <option value="mandatory" {% if link_type_filter == 'mandatory' %}selected{% endif %}>Must come first</option>
+                <option value="data" {% if link_type_filter == 'data' %}selected{% endif %}>Uses data from</option>
+                <option value="functional" {% if link_type_filter == 'functional' %}selected{% endif %}>Uses the result of</option>
+                <option value="technical" {% if link_type_filter == 'technical' %}selected{% endif %}>Relies on a component of</option>
+                <option value="optional" {% if link_type_filter == 'optional' %}selected{% endif %}>Optional</option>
+                <option value="unlinked" {% if link_type_filter == 'unlinked' %}selected{% endif %}>No dependency</option>
+                <option value="circular" {% if link_type_filter == 'circular' %}selected{% endif %}>Circular</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="q">Search</label>
+            <input id="q" type="text" name="q" value="{{ search_query }}" placeholder="Search by ID (e.g., 1 or 14)">
+        </div>
+        <button class="button primary" type="submit">Apply</button>
+    </form>
+    {% if link_type_filter == 'independent' %}
+    <div class="filter-note" style="margin:10px 0;">
+        <span>These can be changed without ripple effects.</span>
+        <a class="button outline" href="{{ url_for('traceability', impact_req=metrics.selected_impact_req) }}#impact-table">Show all</a>
+    </div>
+    {% endif %}
+
+    {% if metrics.paged_matrix_rows %}
+    <div style="overflow-x:auto;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th style="width:96px; white-space:nowrap;">ID</th>
+                    <th>Requirement</th>
+                    <th>Type</th>
+                    <th>Blocked by (upstream)</th>
+                    <th>Impacts (downstream)</th>
+                    <th>Impact level</th>
+                    <th>Link reason</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in metrics.paged_matrix_rows %}
+                <tr>
+                    <td style="width:96px; white-space:nowrap;"><span class="req-id">{{ row.req_id }}</span></td>
+                    <td style="overflow-wrap:anywhere;">{{ row.short_text }}</td>
+                    <td>{{ row.req_type }}</td>
+                    <td>{{ row.blocked_by }}</td>
+                    <td>{{ row.impacts }}</td>
+                    <td>{{ row.impact_level }}</td>
+                    <td>{{ row.link_reason }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if metrics.matrix_pagination.total_pages > 1 %}
+    <div class="pagination" style="margin-top:12px;">
+        {% if metrics.matrix_pagination.has_prev %}
+        <a class="button outline" href="{{ url_for('traceability', link_type=link_type_filter, q=search_query, impact_req=metrics.selected_impact_req, matrix_page=metrics.matrix_pagination.prev_page, links_page=metrics.links_pagination.page) }}">Previous</a>
+        {% endif %}
+        <span>Page {{ metrics.matrix_pagination.page }} of {{ metrics.matrix_pagination.total_pages }}</span>
+        {% if metrics.matrix_pagination.has_next %}
+        <a class="button outline" href="{{ url_for('traceability', link_type=link_type_filter, q=search_query, impact_req=metrics.selected_impact_req, matrix_page=metrics.matrix_pagination.next_page, links_page=metrics.links_pagination.page) }}">Next</a>
+        {% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <p class="muted">No requirements match the current filter.</p>
+    {% endif %}
+</section>
+{% endif %}
 {% endblock %}

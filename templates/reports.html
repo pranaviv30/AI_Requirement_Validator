@@ -1,35 +1,20 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="page-intro">
-    <p class="eyebrow">QUALITY AUDIT & EXPORT</p>
-    <h2>Word report</h2>
-    <p>Download the current analysis in a readable Word document, interactive preview, spreadsheet, or serialized payload.</p>
+    <p class="eyebrow">QUALITY AUDIT &amp; EXPORT</p>
+    <h2>Word report &amp; audit preview</h2>
+    <p>Inspect the interactive quality audit preview (print-to-PDF ready) or download the complete Word (.docx) report.</p>
 </section>
 
 <div class="export-grid">
     <a class="export-card primary" href="{{ url_for('report_preview') }}">
-        <strong>Interactive Quality Audit & Preview</strong>
-        <span>View the complete ISO/IEC 25010 quality audit preview with print/save-to-PDF layout.</span>
+        <strong>Interactive Quality Audit &amp; Preview</strong>
+        <span>View the complete quality audit preview with print/save-to-PDF layout, scores, issues, duplicates, conflicts, and traceability.</span>
     </a>
 
     <a class="export-card" href="{{ url_for('download_word_report') }}">
         <strong>Download Word report (.docx)</strong>
-        <span>Includes original requirements, issue details, classification, and suggested improvements.</span>
-    </a>
-
-    <a class="export-card" href="{{ url_for('download_excel_report') }}">
-        <strong>Export Excel spreadsheet (.xlsx)</strong>
-        <span>Multi-tab formatted spreadsheet containing Summary, Requirements, Issues, Duplicates, Conflicts, Test Cases, and Traceability.</span>
-    </a>
-
-    <a class="export-card" href="{{ url_for('download_csv_report') }}">
-        <strong>Export tabular dataset (.csv)</strong>
-        <span>Compact tabular dataset containing requirement texts, categories, quality scores, letter grades, and detected issues.</span>
-    </a>
-
-    <a class="export-card" href="{{ url_for('download_json_report') }}">
-        <strong>Export raw analysis payload (.json)</strong>
-        <span>Complete structured analysis dictionary including validation issues, NLP embeddings metrics, duplicate pairs, and conflict telemetry.</span>
+        <span>Includes executive summary, original requirements, classification, quality scores, issue details, suggested improvements, duplicates, conflicts, and traceability.</span>
     </a>
 </div>
 {% endblock %}

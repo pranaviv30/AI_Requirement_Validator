@@ -4,7 +4,7 @@ from duplicate_detector import semantic_duplicate_detection
 
 
 class TestSemanticModelIntegration(unittest.TestCase):
-    def test_real_minilm_paraphrase_inference(self):
+    def test_real_minilm_semantic_inference(self):
         try:
             matches = semantic_duplicate_detection(
                 [

@@ -1,0 +1,9 @@
+req_id,text,expected_targets,expected_types,label_status
+REQ-001,The system shall allow new users to register an account.,,,verified-rdm
+REQ-002,The system shall allow a registered user to log in.,REQ-001,mandatory,verified-rdm
+REQ-003,The system shall allow a logged-in user to search for products.,REQ-002,mandatory,verified-rdm
+REQ-004,The system shall allow a logged-in user to add searched products to the cart.,REQ-002;REQ-003,mandatory;mandatory,verified-rdm
+REQ-005,The system shall allow a logged-in user to place an order for products in the cart.,REQ-002;REQ-004,mandatory;data,verified-rdm
+REQ-006,The system shall process online payment after an order is placed.,REQ-005,mandatory,verified-rdm
+REQ-007,The system shall generate an order confirmation after an order is placed and payment is successful.,REQ-005;REQ-006,mandatory;mandatory,verified-rdm
+REQ-008,The system shall allow a logged-in user to track an order using the order confirmation.,REQ-002;REQ-007,mandatory;functional,verified-rdm

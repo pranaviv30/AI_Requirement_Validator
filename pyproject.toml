@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reqverify"
+version = "1.0.0"
+description = "Plain-language software requirements validator, duplicate/conflict checker, and dependency traceability tool."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "Flask>=3.0,<4",
+    "SQLAlchemy>=2.0,<3",
+    "PyYAML>=6.0,<7",
+    "python-dotenv>=1.0,<2",
+    "argon2-cffi>=23.1,<26",
+    "spacy>=3.7,<4",
+    "pandas>=2.0,<3",
+    "openpyxl>=3.1,<4",
+    "python-docx>=1.1,<2",
+    "pypdf>=4,<7",
+    "sentence-transformers>=3,<6",
+    "torch>=2.2,<3",
+    "waitress>=3.0,<4",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "."]

@@ -1,0 +1,7 @@
+The system shall validate the user input and save the record to the database.
+The system shall respond within 2 seconds.
+The system shall respond within 0 seconds.
+The system shall respond within 2 seconds.
+The system shall allow students to upload assignments.
+Students shall be able to submit their assignments through the system.
+The system shall upload PDF and DOCX files.

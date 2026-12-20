@@ -1,0 +1,8 @@
+The system shall allow new users to register an account.
+The system shall allow a registered user to log in.
+The system shall allow a logged-in user to search for products.
+The system shall allow a logged-in user to add searched products to the cart.
+The system shall allow a logged-in user to place an order for products in the cart.
+The system shall process online payment after an order is placed.
+The system shall generate an order confirmation after an order is placed and payment is successful.
+The system shall allow a logged-in user to track an order using the order confirmation.

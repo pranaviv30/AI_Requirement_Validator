@@ -1,0 +1,17 @@
+req_id,text,expected_targets,label_status
+REQ-001,The system shall allow a librarian to issue a membership card to a patron.,,seed-unverified
+REQ-002,The system shall allow a patron to activate a library account using the membership card.,REQ-001,seed-unverified
+REQ-003,The system shall allow a cataloger to record a book copy in the catalog.,,seed-unverified
+REQ-004,The system shall allow a patron to search the catalog for available titles.,REQ-003,seed-unverified
+REQ-005,The system shall allow a patron to reserve a book copy after searching the catalog.,REQ-003;REQ-004,seed-unverified
+REQ-006,The system shall allow a librarian to check out a reserved book copy to an activated patron.,REQ-002;REQ-005,seed-unverified
+REQ-007,The system shall generate a due-date slip after a book copy is checked out.,REQ-006,seed-unverified
+REQ-008,The system shall allow a patron to view a due-date slip.,REQ-007,seed-unverified
+REQ-009,The system shall send an overdue notice after a due date passes.,,seed-unverified
+REQ-010,The system shall calculate a late fine based on an overdue notice.,REQ-009,seed-unverified
+REQ-011,The system shall allow a patron to pay a late fine.,REQ-010,seed-unverified
+REQ-012,The system shall update catalog availability after a book copy is returned.,REQ-003,seed-unverified
+REQ-013,The system shall display library branch addresses on the help page.,,seed-unverified
+REQ-014,The system shall export monthly circulation totals as a summary table.,,seed-unverified
+REQ-015,The system shall restrict administrative settings to authorized staff.,,seed-unverified
+REQ-016,The system shall retain circulation logs for 180 days.,,seed-unverified

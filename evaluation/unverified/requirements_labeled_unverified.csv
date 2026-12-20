@@ -1,0 +1,61 @@
+req_id,text,ambiguity,missing_actor,missing_action,missing_object,multiple_actions,word_limit,vague_nfr,incomplete_criteria,placeholder,label_status,notes
+REQ-001,"The system shall load the dashboard within 2 seconds for 95% of requests.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean performance requirement
+REQ-002,"The system shall load pages quickly.",1,0,0,0,0,0,1,1,0,seed-unverified,Ambiguous quickly + vague NFR + no condition
+REQ-003,"The system shall validate the user input and save the record to the database.",0,0,0,0,1,0,0,1,0,seed-unverified,Compound actions
+REQ-004,"The system must allow login without a password.",0,0,0,0,0,0,0,1,0,seed-unverified,Auth conflict pair A
+REQ-005,"The system must require a password.",0,0,0,0,0,0,0,1,0,seed-unverified,Auth conflict pair B
+REQ-006,"The system shall respond within 2 seconds.",0,0,0,0,0,0,0,0,0,seed-unverified,Compatible limit pair A
+REQ-007,"The system shall respond within 5 seconds.",0,0,0,0,0,0,0,0,0,seed-unverified,Compatible limit pair B
+REQ-008,"The system shall encrypt passwords.",0,0,0,0,0,0,0,1,0,seed-unverified,Unrelated security pair A
+REQ-009,"The system shall encrypt backup files.",0,0,0,0,0,0,0,1,0,seed-unverified,Unrelated security pair B
+REQ-010,"The student can view attendance records.",0,0,0,0,0,0,0,1,0,seed-unverified,Paraphrase duplicate pair A
+REQ-011,"Students are able to see attendance records.",0,0,0,0,0,0,0,1,0,seed-unverified,Paraphrase duplicate pair B
+REQ-012,"The platform shall encrypt all stored passwords using Argon2id within 100 ms.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean security requirement
+REQ-013,"The maximum concurrent session limit is TBD.",0,0,0,0,0,0,0,0,1,seed-unverified,Placeholder TBD
+REQ-014,"During maintenance, backup all log records.",0,1,0,0,0,0,0,0,0,seed-unverified,Missing actor
+REQ-015,"User authentication policy.",0,1,1,0,0,0,0,0,0,seed-unverified,Missing action and actor
+REQ-016,"The system shall process.",0,0,0,1,0,0,0,1,0,seed-unverified,Missing object
+REQ-017,"The web portal shall be user-friendly and intuitive.",1,0,0,0,0,0,1,1,0,seed-unverified,Ambiguous usability terms
+REQ-018,"The system shall be fast and scalable.",1,0,0,0,0,0,1,1,0,seed-unverified,Ambiguous performance and scalability
+REQ-019,"It shall validate the input before saving to the database.",1,0,0,0,0,0,0,0,0,seed-unverified,Unresolved pronoun
+REQ-020,"The system shall display enrollment records and course schedules for registered students in every department during each academic term, preserving existing data, permissions, and report behavior for faculty, administrators, and students.",0,0,0,0,1,1,0,1,0,seed-unverified,Over 30 words
+REQ-021,"The system must allow password reset.",0,0,0,0,0,0,0,1,0,seed-unverified,Permission conflict pair A
+REQ-022,"The system must prevent password reset.",0,0,0,0,0,0,0,1,0,seed-unverified,Permission conflict pair B
+REQ-023,"Admin can create a user account.",0,0,0,0,0,0,0,0,0,seed-unverified,Exact duplicate pair A
+REQ-024,"Admin can create a user account.",0,0,0,0,0,0,0,0,0,seed-unverified,Exact duplicate pair B
+REQ-025,"The system shall export the audit report in PDF format within 3 seconds.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean functional/performance requirement
+REQ-026,"The API shall return search results under 500 ms for 100 concurrent users.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean scalability/performance requirement
+REQ-027,"The system shall lock user accounts after 5 failed login attempts.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean security requirement
+REQ-028,"The database backup schedule is TODO.",0,0,0,0,0,0,0,0,1,seed-unverified,Placeholder TODO
+REQ-029,"The service shall support 99.9% uptime over a 30-day period.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean reliability requirement
+REQ-030,"The service shall be reliable.",1,0,0,0,0,0,1,1,0,seed-unverified,Vague reliability NFR
+REQ-031,"The system shall enable two-factor authentication for all admin logins.",0,0,0,0,0,0,0,0,0,seed-unverified,Feature state conflict A
+REQ-032,"The system shall disable two-factor authentication for all admin logins.",0,0,0,0,0,0,0,0,0,seed-unverified,Feature state conflict B
+REQ-033,"The system shall authenticate users before allowing access to reports.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean security requirement
+REQ-034,"The application shall handle errors gracefully.",1,0,0,0,0,0,0,1,0,seed-unverified,Ambiguous gracefully
+REQ-035,"The system shall provide an adequate response time.",1,0,0,0,0,0,1,1,0,seed-unverified,Ambiguous adequate
+REQ-036,"The system shall store audit logs for at least 90 days.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean compliance requirement
+REQ-037,"The system shall store audit logs for at least 30 days.",0,0,0,0,0,0,0,0,0,seed-unverified,Related retention limit
+REQ-038,"The system shall notify the user and update the ledger and archive the invoice.",0,0,0,0,1,0,0,1,0,seed-unverified,Multiple actions
+REQ-039,"The system shall execute.",0,0,0,1,0,0,0,1,0,seed-unverified,Missing object
+REQ-040,"Upon form submission, validate all required fields.",0,1,0,0,0,0,0,0,0,seed-unverified,Missing actor
+REQ-041,"The system shall render charts within 1 second when data contains up to 500 rows.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean performance requirement
+REQ-042,"The mobile layout shall be responsive and modern.",1,0,0,0,0,0,1,1,0,seed-unverified,Ambiguous usability
+REQ-043,"They shall approve pending requests within 24 hours.",1,0,0,0,0,0,0,0,0,seed-unverified,Unresolved pronoun they
+REQ-044,"The timeout threshold is pending.",0,0,0,0,0,0,0,0,1,seed-unverified,Placeholder pending
+REQ-045,"The system shall hash API keys using SHA-256 before persistence.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean security requirement
+REQ-046,"The system shall support seamless data migration.",1,0,0,0,0,0,0,1,0,seed-unverified,Ambiguous seamless
+REQ-047,"The system shall allow faculty members to download grade reports as CSV within 4 seconds.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean functional requirement
+REQ-048,"The system shall compress uploaded files and scan them for malware.",0,0,0,0,1,0,0,1,0,seed-unverified,Two actions joined by and
+REQ-049,"Monthly billing summary.",0,1,1,0,0,0,0,0,0,seed-unverified,Missing actor and action
+REQ-050,"The system shall recover from database failure within 15 seconds.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean reliability requirement
+REQ-051,"The system shall provide flexible configuration options.",1,0,0,0,0,0,0,1,0,seed-unverified,Ambiguous flexible
+REQ-052,"The server shall reject requests exceeding 10 MB with HTTP 413.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean functional requirement
+REQ-053,"The system shall be robust under heavy load.",1,0,0,0,0,0,1,1,0,seed-unverified,Ambiguous robust + vague NFR
+REQ-054,"The user can view their profile details.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean functional requirement
+REQ-055,"Users are able to see their profile information.",0,0,0,0,0,0,0,0,0,seed-unverified,Paraphrase of REQ-054
+REQ-056,"The system shall log out inactive users after 15 minutes.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean security requirement
+REQ-057,"The system shall keep inactive users logged in indefinitely without timeout.",0,0,0,0,0,0,0,0,0,seed-unverified,Conflicts with REQ-056
+REQ-058,"The system shall display an error message when login fails.",0,0,0,0,0,0,0,0,0,seed-unverified,Clean functional requirement
+REQ-059,"The system shall display a warning banner when authentication fails.",0,0,0,0,0,0,0,0,0,seed-unverified,Paraphrase of REQ-058
+REQ-060,"The password reset token shall expire in ??? minutes.",0,0,0,0,0,0,0,0,1,seed-unverified,Placeholder ???

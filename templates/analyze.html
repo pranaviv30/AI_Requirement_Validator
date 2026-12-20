@@ -1,9 +1,50 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="page-intro"><p class="eyebrow">INPUT & EXTRACTION</p><h2>Prepare your requirement set</h2><p>Paste one requirement per line or upload a supported text-based document. Extracted lines become the shared analysis input.</p></section>
-<form class="panel form-panel" method="post" enctype="multipart/form-data">
-    <label>Requirements, one per line<textarea name="requirements" rows="12" placeholder="The system shall respond within 2 seconds.&#10;Admin can create a user account."></textarea></label>
-    <div class="upload-box"><label>Upload TXT, CSV, XLSX, DOCX or PDF<input type="file" name="document" accept=".txt,.csv,.xlsx,.docx,.pdf"></label><small>Scanned PDFs are not supported because OCR is not implemented.</small></div>
-    <button class="button primary" type="submit">Analyze requirements</button>
+<section class="page-intro">
+    <h2>Analyze requirements</h2>
+    <p>Paste one requirement per line or upload a document. Extracted lines are analyzed together.</p>
+</section>
+
+<div id="analysis-progress-panel" class="panel progress-panel {% if not active_job_id %}hidden{% endif %}" {% if active_job_id %}data-job-id="{{ active_job_id }}"{% endif %}>
+    <div class="progress-header">
+        <strong>Analysis in progress</strong>
+        <span class="job-status-text">{% if models_status and not models_status.core_ready %}Analysis in progress. Preparing workspace.{% else %}Analyzing...{% endif %}</span>
+    </div>
+    <div class="progress-track">
+        <div class="job-progress-bar" style="width: 15%;"></div>
+    </div>
+    <div id="analysis-error-box" class="flash error hidden">
+        <span id="analysis-error-text"></span>
+    </div>
+</div>
+
+<form id="analyze-form" class="panel form-panel" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Requirements, one per line
+        <textarea name="requirements" rows="12">{{ prefill_text or '' }}</textarea>
+    </label>
+    <div class="upload-box">
+        <label>Upload document
+            <input type="file" name="document" id="document-input">
+        </label>
+        <small>
+            Accepted files: .txt, .csv, .xlsx, .docx, .pdf
+            {% if ocr_enabled %}, and scanned images (.png, .jpg, .jpeg) or scanned PDFs{% endif %}.
+        </small>
+        {% if ocr_enabled %}
+        <div style="margin-top:8px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <button
+                class="button outline"
+                type="submit"
+                formaction="{{ url_for('analyze_extract_scan') }}"
+                onclick="var st=document.getElementById('scan-loading-msg'); if(st){st.classList.remove('hidden');}"
+            >Extract text from image or scan</button>
+            <span id="scan-loading-msg" class="muted hidden">Reading text from file...</span>
+        </div>
+        {% endif %}
+    </div>
+    <button id="analyze-submit-btn" class="button primary" type="submit" {% if active_job_id %}disabled{% endif %}>
+        {% if active_job_id %}Analyzing...{% else %}Analyze requirements{% endif %}
+    </button>
 </form>
 {% endblock %}

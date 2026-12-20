@@ -193,13 +193,40 @@ def authenticate_user(username: str, password: str) -> Tuple[Optional[dict], str
         db.close()
 
 
+def validate_admin_password_policy(password: str) -> Tuple[bool, str]:
+    """Validate admin password: >= 12 chars with at least one letter, digit, and symbol."""
+    pw = (password or "").strip()
+    if len(pw) < 12:
+        return False, "Admin password must be at least 12 characters long."
+    if not any(ch.isalpha() for ch in pw):
+        return False, "Admin password must include at least one letter."
+    if not any(ch.isdigit() for ch in pw):
+        return False, "Admin password must include at least one digit."
+    if not any(not ch.isalnum() for ch in pw):
+        return False, "Admin password must include at least one symbol."
+    return True, ""
+
+
 def ensure_default_user() -> None:
-    """Ensure a default student account exists with secure password."""
+    """Create the initial admin account from REQVERIFY_ADMIN_USER and REQVERIFY_ADMIN_PASSWORD."""
+    import logging
+    import os
+
+    logger = logging.getLogger(__name__)
+    username = os.environ.get("REQVERIFY_ADMIN_USER", "").strip()
+    password = os.environ.get("REQVERIFY_ADMIN_PASSWORD", "").strip()
+    if not username or not password:
+        logger.warning("Set REQVERIFY_ADMIN_USER and REQVERIFY_ADMIN_PASSWORD to create the admin account.")
+        return
+    valid_pw, reason = validate_admin_password_policy(password)
+    if not valid_pw:
+        logger.warning("Admin account not created: %s", reason)
+        return
     db = SessionLocal()
     try:
-        stmt = select(User).where(User.username == "student")
+        stmt = select(User).where(User.username == username)
         if not db.scalars(stmt).first():
-            db.add(User(username="student", password_hash=hash_password("student@123")))
+            db.add(User(username=username, password_hash=hash_password(password)))
             db.commit()
     finally:
         db.close()

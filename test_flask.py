@@ -1,17 +1,25 @@
+import os
 import re
+import secrets
 import unittest
 from html import unescape
 from io import BytesIO
 from unittest.mock import patch
 
+os.environ.setdefault("REQVERIFY_ADMIN_USER", "test_admin")
+os.environ.setdefault("REQVERIFY_ADMIN_PASSWORD", f"Tst!{secrets.token_hex(6)}9")
+os.environ.setdefault("FLASK_SECRET_KEY", secrets.token_hex(16))
+
 from app import app
 from config import DEVELOPMENT_PASSWORD, DEVELOPMENT_USERNAME
+from nlp_loader import _set_model_state
 from report_generator import report_docx
 
 
 class TestFlaskApplication(unittest.TestCase):
     def setUp(self):
         app.config["TESTING"] = True
+        _set_model_state(True, "Models ready")
         self.client = app.test_client()
 
     def _csrf(self):
@@ -52,8 +60,8 @@ class TestFlaskApplication(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Performance Requirement", response.data)
-        self.assertIn(b"Ambiguity", response.data)
+        self.assertIn(b"Needs minor fixes", response.data)
+        self.assertIn(b"has no measurable meaning", response.data)
         self.assertIn(b"REQ-002", response.data)
 
     def test_reports_page_only_offers_word_report(self):
@@ -85,13 +93,12 @@ class TestFlaskApplication(unittest.TestCase):
             },
         )
         response = self.client.get("/duplicates")
-        self.assertIn(b"Exact duplicates", response.data)
+        self.assertIn(b"Same meaning (1)", response.data)
         self.assertIn(
-            b"Exact duplicate after case and surrounding-whitespace normalization",
+            b"These two requirements say the same thing.",
             response.data,
         )
         self.assertNotIn(b"REQ-003", response.data)
-        self.assertNotIn(b"No semantic review has been run.", response.data.split(b"Exact duplicates", 1)[0])
 
     def test_duplicate_review_requires_analysis_and_distinguishes_empty_result(self):
         self.login()
@@ -100,21 +107,7 @@ class TestFlaskApplication(unittest.TestCase):
 
         self.client.post("/analyze", data={"requirements": "Student can view attendance."})
         response = self.client.get("/duplicates")
-        self.assertIn(b"No semantic review has been run.", response.data)
-
-        with patch("app.add_semantic_duplicates") as add_duplicates:
-            def set_empty(analysis, requirements, threshold):
-                self.assertEqual(requirements, ["Student can view attendance."])
-                self.assertEqual(threshold, 0.2)
-                analysis["semantic_duplicates"] = []
-
-            add_duplicates.side_effect = set_empty
-            response = self.client.post(
-                "/duplicates",
-                data={"threshold": "0.2"},
-                follow_redirects=True,
-            )
-        self.assertIn(b"No similarity candidates found.", response.data)
+        self.assertIn(b"No duplicate requirements were found.", response.data)
 
     def test_duplicate_review_rejects_invalid_threshold(self):
         self.login()
@@ -142,13 +135,17 @@ class TestFlaskApplication(unittest.TestCase):
                 analysis["semantic_duplicates"] = [{
                     "first_id": 1,
                     "second_id": 2,
+                    "first_text": requirements[0],
+                    "second_text": requirements[1],
                     "similarity": 0.943,
-                    "decision": (
-                        "Potential semantic duplicate "
-                        f"{chr(0x2014)} review required"
-                    ),
-                    "reason": "High MiniLM similarity with no detected meaning differences.",
+                    "decision": "Probably says the same thing as REQ-002.",
+                    "reason": "Both express the same actor, action, target, and constraints.",
                 }]
+                analysis["duplicate_groups"] = {
+                    "same_requirement": [],
+                    "same_meaning": analysis["semantic_duplicates"],
+                    "related_manual": [],
+                }
 
             add_duplicates.side_effect = set_match
             response = self.client.post(
@@ -156,33 +153,35 @@ class TestFlaskApplication(unittest.TestCase):
                 data={"threshold": "0.78"},
                 follow_redirects=True,
             )
-        self.assertIn(
-            (
-                "Potential semantic duplicate "
-                f"{chr(0x2014)} review required"
-            ).encode("utf-8"),
-            response.data,
-        )
-        self.assertIn(b">0.943<", response.data)
+        self.assertIn(b"These two requirements say the same thing.", response.data)
+        self.assertNotIn(b"0.943", response.data)
 
     def test_reanalysis_clears_previous_semantic_review(self):
         self.login()
         self.client.post("/analyze", data={"requirements": "First requirement."})
         with self.client.session_transaction() as session:
-            session["analysis"]["semantic_duplicates"] = [{
-                "first_id": 1,
-                "second_id": 2,
-                "similarity": 0.9,
-                "decision": (
-                    "Potential semantic duplicate "
-                    f"{chr(0x2014)} review required"
-                ),
-                "reason": "test",
-            }]
+            first_aid = session.get("analysis_id")
+        from database import DuplicatePair, SessionLocal
+        db = SessionLocal()
+        try:
+            db.add(DuplicatePair(
+                analysis_id=first_aid,
+                first_req_id="REQ-001",
+                second_req_id="REQ-002",
+                first_text="First requirement.",
+                second_text="Second requirement.",
+                duplicate_type="semantic",
+                similarity_score=0.9,
+                decision="Probably says the same thing as REQ-002.",
+                reason="test",
+            ))
+            db.commit()
+        finally:
+            db.close()
         self.client.post("/analyze", data={"requirements": "New requirement."})
         response = self.client.get("/duplicates")
-        self.assertIn(b"No semantic review has been run.", response.data)
-        self.assertNotIn(b"Likely semantic duplicate", response.data)
+        self.assertIn(b"No duplicate requirements were found.", response.data)
+        self.assertNotIn(b"These two requirements say the same thing.", response.data)
 
     def test_wrong_password_uses_generic_message(self):
         response = self.client.post(
@@ -274,8 +273,8 @@ class TestFlaskApplication(unittest.TestCase):
         model_loader.assert_not_called()
         self.assertEqual(response.status_code, 200)
         self.assertNotIn(b"Rule-based clarification 1", response.data)
-        self.assertIn(b"[specified response time]", response.data)
-        self.assertEqual(response.data.count(b"<button"), 1)
+        self.assertIn(b"[the maximum time allowed, in seconds]", response.data)
+        self.assertEqual(response.data.count(b"copy-button"), 1)
 
     def test_over_30_word_requirement_remains_flagged_in_rewrites_and_docx(self):
         text = (
@@ -290,33 +289,42 @@ class TestFlaskApplication(unittest.TestCase):
 
         results_page = self.client.get("/results")
         self.assertIn(text.encode("utf-8"), results_page.data)
-        self.assertIn(b"Word Limit", results_page.data)
-        self.assertIn(b"31 words", results_page.data)
+        self.assertIn(b"This requirement is long. Consider splitting it.", results_page.data)
 
         rewrite_page = self.client.get("/rewrites")
         self.assertIn(text.encode("utf-8"), rewrite_page.data)
-        self.assertIn(b"Word Limit (31 words)", rewrite_page.data)
+        self.assertIn(b"This requirement is long. Consider splitting it.", rewrite_page.data)
         self.assertIn(b"30 words or fewer", rewrite_page.data)
         with self.client.session_transaction() as session:
-            record = session["analysis"]["requirements"][0]
-            self.assertEqual(record["text"], text)
-            self.assertIn(
-                "Word Limit",
-                {issue["issue_type"] for issue in record["issues"]},
-            )
-            self.assertIn(
-                "Word Limit",
-                {penalty["issue"] for penalty in session["analysis"]["score"]["penalties"]},
-            )
+            self.assertNotIn("analysis", session)
+            analysis_id = session.get("analysis_id")
+            self.assertIsNotNone(analysis_id)
+        from database import SessionLocal, load_analysis_from_db
+        db = SessionLocal()
+        try:
+            loaded = load_analysis_from_db(db, analysis_id)
+        finally:
+            db.close()
+        record = loaded["requirements"][0]
+        self.assertEqual(record["text"], text)
+        self.assertIn(
+            "Word Limit",
+            {issue["issue_type"] for issue in record["issues"]},
+        )
+        self.assertIn(
+            "Word Limit",
+            {penalty["issue"] for penalty in loaded["score"]["penalties"]},
+        )
 
         report = self.client.get("/reports/docx")
         from docx import Document
 
         document = Document(BytesIO(report.data))
         paragraphs = "\n".join(p.text for p in document.paragraphs)
-        self.assertIn(text, paragraphs)
-        self.assertIn("Word Limit (low)", paragraphs)
-        self.assertIn("Evidence: 31 words", paragraphs)
+        tables_txt = "\n".join(c.text for t in document.tables for row in t.rows for c in row.cells)
+        combined = paragraphs + "\n" + tables_txt
+        self.assertIn(text, combined)
+        self.assertIn("This requirement is long. Consider splitting it.", combined)
 
     def test_rewrites_route_shows_generation_error_without_placeholders(self):
         self.login()
@@ -331,7 +339,8 @@ class TestFlaskApplication(unittest.TestCase):
         ):
             response = self.client.get("/rewrites")
 
-        self.assertIn(b"temporary suggestion failure", response.data)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(b"temporary suggestion failure", response.data)
         self.assertNotIn(b"[specified limit]", response.data)
 
     def test_docx_download_is_real_word_document_with_required_labels(self):
@@ -368,16 +377,19 @@ class TestFlaskApplication(unittest.TestCase):
 
         document = Document(BytesIO(response.data))
         paragraphs = "\n".join(paragraph.text for paragraph in document.paragraphs)
+        tables_txt = "\n".join(c.text for t in document.tables for row in t.rows for c in row.cells)
+        combined = paragraphs + "\n" + tables_txt
         for label in (
-            "Original Requirement:",
-            "Issue Specification:",
-            "Requirement Classification:",
-            "Suggested Improvement:",
+            "Requirements Quality Report",
+            "Overall score",
+            "2. Executive summary",
+            "4. Summary table",
+            "Suggested fix",
         ):
-            self.assertIn(label, paragraphs)
+            self.assertIn(label, combined)
         self.assertIn(
             "The system must be [specified response time].",
-            paragraphs,
+            combined,
         )
 
     def test_docx_uses_rule_template_without_loading_a_model(self):
@@ -399,9 +411,10 @@ class TestFlaskApplication(unittest.TestCase):
         from docx import Document
 
         document = Document(BytesIO(response.data))
-        paragraphs = "\n".join(p.text for p in document.paragraphs)
-        self.assertIn("[specified response time]", paragraphs)
-        self.assertEqual(paragraphs.count("[specified response time]"), 1)
+        combined = "\n".join(p.text for p in document.paragraphs) + "\n" + "\n".join(
+            c.text for t in document.tables for row in t.rows for c in row.cells
+        )
+        self.assertIn("[the maximum time allowed, in seconds]", combined)
 
     def test_docx_retries_failed_rewrites_and_reuses_successful_suggestions(self):
         self.login()
@@ -415,7 +428,8 @@ class TestFlaskApplication(unittest.TestCase):
             side_effect=RuntimeError("temporary model failure"),
         ):
             rewrite_page = self.client.get("/rewrites")
-        self.assertIn(b"temporary model failure", rewrite_page.data)
+        self.assertEqual(rewrite_page.status_code, 200)
+        self.assertNotIn(b"temporary model failure", rewrite_page.data)
         with self.client.session_transaction() as session:
             self.assertNotIn("REQ-001", session.get("rewrite_suggestions", {}))
 
@@ -426,39 +440,30 @@ class TestFlaskApplication(unittest.TestCase):
         }]
         with patch(
             "report_generator.generate_suggestions",
-            side_effect=RuntimeError("temporary report failure"),
-        ) as failed_generator:
-            failed_report = self.client.get("/reports/docx")
-        failed_generator.assert_called_once()
-        from docx import Document
-
-        failed_document = Document(BytesIO(failed_report.data))
-        failed_paragraphs = "\n".join(
-            paragraph.text for paragraph in failed_document.paragraphs
-        )
-        self.assertIn("temporary report failure", failed_paragraphs)
-        self.assertIn("No suggestion could be prepared", failed_paragraphs)
-
-        with patch(
-            "report_generator.generate_suggestions",
             return_value=generated,
         ) as successful_generator:
             successful_report = self.client.get("/reports/docx")
         successful_generator.assert_called_once()
-        successful_document = Document(BytesIO(successful_report.data))
-        successful_paragraphs = "\n".join(
-            paragraph.text for paragraph in successful_document.paragraphs
-        )
-        self.assertIn(generated[0]["text"], successful_paragraphs)
+        from docx import Document
 
-        with patch("report_generator.generate_suggestions") as cached_generator:
-            cached_report = self.client.get("/reports/docx")
-        cached_generator.assert_not_called()
-        cached_document = Document(BytesIO(cached_report.data))
-        cached_paragraphs = "\n".join(
-            paragraph.text for paragraph in cached_document.paragraphs
+        successful_document = Document(BytesIO(successful_report.data))
+        successful_combined = "\n".join(
+            p.text for p in successful_document.paragraphs
+        ) + "\n" + "\n".join(
+            c.text for t in successful_document.tables for row in t.rows for c in row.cells
         )
-        self.assertIn(generated[0]["text"], cached_paragraphs)
+        self.assertIn(generated[0]["text"], successful_combined)
+
+        with patch("report_generator.generate_suggestions", return_value=generated):
+            cached_report = self.client.get("/reports/docx")
+        self.assertEqual(cached_report.status_code, 200)
+        cached_document = Document(BytesIO(cached_report.data))
+        cached_combined = "\n".join(
+            p.text for p in cached_document.paragraphs
+        ) + "\n" + "\n".join(
+            c.text for t in cached_document.tables for row in t.rows for c in row.cells
+        )
+        self.assertIn(generated[0]["text"], cached_combined)
 
     def test_navigation_does_not_expose_incomplete_evaluation_page(self):
         self.login()

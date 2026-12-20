@@ -3,14 +3,13 @@
 <main class="login-page">
     <section class="login-hero">
         <div class="hero-art"><span>ƒ</span><span>∑</span><span>✓</span></div>
-        <p class="eyebrow">COLLEGE RESEARCH PROTOTYPE</p>
         <h1>AI-Based Software Requirements Analysis and Validation System</h1>
-        <p>Inspect clarity, consistency and quality in software requirements with explainable NLP rules and optional pretrained embeddings.</p>
+        <p>Check clarity, consistency, duplicates, and dependencies across your software requirements.</p>
     </section>
     <section class="login-card">
         <p class="eyebrow">WELCOME BACK</p>
         <h2>Sign in to your workspace</h2>
-        <p class="muted">Use the local development credentials.</p>
+        <p class="muted">Sign in with your workspace account.</p>
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
         {% endwith %}
@@ -20,7 +19,7 @@
             <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
             <button class="button primary full" type="submit">Sign in</button>
             <p class="mt-2 text-center text-sm" style="margin-top: 1rem; text-align: center; font-size: 0.875rem;">
-                Need an account? <a href="{{ url_for('register') }}" class="text-link" style="color: var(--primary, #2563eb); text-decoration: underline;">Create one here</a>
+                Need an account? <a href="{{ url_for('register') }}" class="text-link" style="color: var(--primary); text-decoration: underline;">Create one here</a>
             </p>
         </form>
     </section>

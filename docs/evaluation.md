@@ -5,7 +5,7 @@
 This report documents the empirical evaluation, threshold calibration, and performance metrics for the **ReqVerify** requirements analysis and validation system. Testing was conducted using two manually curated, domain-diverse labeled datasets:
 
 1. **`data/labeled/requirements_labeled.csv`**: 210 software requirements spanning Functional, Performance, Security, Usability, Reliability, Maintainability, and Portability categories, annotated with ground-truth ambiguity and contradiction flags.
-2. **`data/labeled/pairs_labeled.csv`**: 105 requirement pairs composed of 45 true semantic duplicates (paraphrases, grammatical inversions, and equivalent functional expressions) and 60 non-duplicate negative pairs (differing actors, distinct constraints, opposing actions, or numeric variations).
+2. **`data/labeled/pairs_labeled.csv`**: 105 requirement pairs composed of 45 true semantic duplicates (same-meaning rewordings, grammatical inversions, and equivalent functional expressions) and 60 non-duplicate negative pairs (differing actors, distinct constraints, opposing actions, or numeric variations).
 
 All benchmark runs persist structured telemetry to `data/evaluation_results.json` and are visualized directly within the web application at `/evaluation`.
 
@@ -47,8 +47,8 @@ Actual Duplicate          2 (FN)           14 (TP)
 - **Test F1 Score**: $77.78\%$
 
 ### 2.4 Precision-Recall Trade-off Analysis
-1. At lower thresholds ($\tau \in [0.70, 0.74]$), semantic duplicates are detected with high sensitivity (Recall $\ge 75\%$), capturing syntactic alterations and diverse paraphrases.
-2. At higher thresholds ($\tau \ge 0.85$), the system acts as a high-precision guardrail, flagging only very close paraphrases and suppressing false positives for safety.
+1. At lower thresholds ($\tau \in [0.70, 0.74]$), semantic duplicates are detected with high sensitivity (Recall $\ge 75\%$), capturing syntactic alterations and diverse rewordings.
+2. At higher thresholds ($\tau \ge 0.85$), the system acts as a high-precision guardrail, flagging only very close rewordings and suppressing false positives for safety.
 3. The web user interface allows interactive tuning of this threshold during analysis.
 
 ---

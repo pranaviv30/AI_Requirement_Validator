@@ -3,15 +3,48 @@
 import os
 import yaml
 
+def _load_app_config():
+    yaml_path = os.path.join(os.path.dirname(__file__), "config.yaml")
+    if os.path.exists(yaml_path):
+        try:
+            with open(yaml_path, "r", encoding="utf-8") as f:
+                return yaml.safe_load(f) or {}
+        except Exception:
+            pass
+    return {}
+
+
+_APP_CFG = _load_app_config()
+
 MAX_REQUIREMENTS = 1000
 MAX_WORDS = 30
-SEMANTIC_THRESHOLD = 0.85
+DUPLICATE_SIMILARITY_DEFAULT = float(_APP_CFG.get("DUPLICATE_SIMILARITY_DEFAULT", 0.78))
+SEMANTIC_THRESHOLD = DUPLICATE_SIMILARITY_DEFAULT
 SEMANTIC_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 NLI_MODEL_NAME = "cross-encoder/nli-deberta-v3-base"
+MAX_NLI_PAIRS = int(os.environ.get("REQVERIFY_MAX_NLI_PAIRS", _APP_CFG.get("MAX_NLI_PAIRS", 200)))
+NLI_CONTRADICTION_THRESHOLD = float(_APP_CFG.get("NLI_CONTRADICTION_THRESHOLD", 0.70))
+OCR_ENABLED = bool(_APP_CFG.get("ocr_enabled", True))
+USE_REFERENCE_DATA = bool(_APP_CFG.get("use_reference_data", False))
+USE_KNOWN_RESULTS = bool(_APP_CFG.get("use_known_results", False))
+RULE_VERSION = str(_APP_CFG.get("rule_version", "2026-12-19.1"))
 
-# Default seed credentials (hashed on first launch in database.py / auth_service.py)
-DEVELOPMENT_USERNAME = "student"
-DEVELOPMENT_PASSWORD = "student@123"
+# Dependency Judge (Ollama - active)
+DEPENDENCY_JUDGE_ENABLED = bool(_APP_CFG.get("dependency_judge_enabled", False))
+DEPENDENCY_JUDGE_BACKEND = str(_APP_CFG.get("dependency_judge_backend", "ollama"))
+DEPENDENCY_JUDGE_HOST = str(_APP_CFG.get("dependency_judge_host", "http://127.0.0.1:11434"))
+DEPENDENCY_JUDGE_MODEL = str(_APP_CFG.get("dependency_judge_model", "qwen2.5:1.5b"))
+DEPENDENCY_JUDGE_TEMPERATURE = float(_APP_CFG.get("dependency_judge_temperature", 0))
+DEPENDENCY_JUDGE_MAX_TOKENS = int(_APP_CFG.get("dependency_judge_max_tokens", 200))
+
+# Previous Transformers settings (disabled unless DEPENDENCY_JUDGE_BACKEND == "transformers")
+# DEPENDENCY_JUDGE_TRANSFORMERS_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
+# DEPENDENCY_JUDGE_TRANSFORMERS_DTYPE = "float32"
+# DEPENDENCY_JUDGE_TRANSFORMERS_DEVICE = "cpu"
+
+# Initial admin credentials loaded from environment variables (never hard-coded)
+DEVELOPMENT_USERNAME = os.environ.get("REQVERIFY_ADMIN_USER", "")
+DEVELOPMENT_PASSWORD = os.environ.get("REQVERIFY_ADMIN_PASSWORD", "")
 
 AMBIGUOUS_WORDS = {
     "fast": "Replace 'fast' with a measurable response time (e.g. '< 2 seconds').",
@@ -93,54 +126,58 @@ OPTIONAL_OBJECT_VERBS = {
     "exit", "continue", "begin", "finish", "proceed", "reboot",
 }
 
-# Rule Catalog
+# Rule Catalog (Penalties aligned with Thesis Table 3.2)
 RULE_DEFINITIONS = {
-    "AMB-01": {"name": "Ambiguity", "severity": "medium", "default_penalty": 15, "dimension": "clarity", "description": "Vague or subjective terminology without measurable bounds."},
-    "AMB-02": {"name": "Weak Modal", "severity": "low", "default_penalty": 5, "dimension": "clarity", "description": "Non-mandatory modal auxiliary indicating optionality or ambiguity."},
-    "AMB-03": {"name": "Unresolved Pronoun", "severity": "medium", "default_penalty": 10, "dimension": "clarity", "description": "Ambiguous pronoun reference with unclear antecedent."},
-    "TBD-01": {"name": "Placeholder Term", "severity": "high", "default_penalty": 20, "dimension": "clarity", "description": "Incomplete draft marker or placeholder (TBD, TODO)."},
-    "COM-01": {"name": "Missing Actor", "severity": "medium", "default_penalty": 20, "dimension": "completeness", "description": "Requirement lacks an explicit subject or initiating entity."},
-    "COM-02": {"name": "Missing Action", "severity": "high", "default_penalty": 25, "dimension": "completeness", "description": "Requirement lacks an operational predicate or active verb."},
-    "COM-03": {"name": "Missing Object", "severity": "medium", "default_penalty": 15, "dimension": "completeness", "description": "Transitive verb lacks a direct grammatical object."},
-    "COM-04": {"name": "Incomplete Acceptance Criteria", "severity": "low", "default_penalty": 10, "dimension": "completeness", "description": "Missing operational context, boundary, or trigger condition."},
-    "TST-01": {"name": "Unmeasurable NFR", "severity": "high", "default_penalty": 20, "dimension": "testability", "description": "Non-functional requirement without quantifiable verification metric."},
-    "TST-02": {"name": "Missing Observable Outcome", "severity": "medium", "default_penalty": 10, "dimension": "testability", "description": "Missing concrete verification result or observable state change."},
-    "ATO-01": {"name": "Multiple Actions", "severity": "medium", "default_penalty": 20, "dimension": "atomicity", "description": "Compound requirement specifying multiple independent functional actions."},
-    "ATO-02": {"name": "Word Limit Exceeded", "severity": "low", "default_penalty": 10, "dimension": "atomicity", "description": "Requirement length exceeds recommended threshold (>30 words)."},
-    "DUP-EXACT": {"name": "Exact Duplicate", "severity": "high", "default_penalty": 40, "dimension": "uniqueness", "description": "Normalized text is identical to another requirement."},
-    "DUP-SEMANTIC": {"name": "Semantic Duplicate", "severity": "medium", "default_penalty": 25, "dimension": "uniqueness", "description": "Embedding cosine similarity exceeds configured threshold."},
-    "CNF-RULE": {"name": "Rule Conflict", "severity": "high", "default_penalty": 30, "dimension": "consistency", "description": "Direct specification rule or numerical constraint contradiction."},
-    "CNF-NLI": {"name": "NLI Semantic Conflict", "severity": "high", "default_penalty": 35, "dimension": "consistency", "description": "High contradiction probability verified by cross-encoder NLI model."},
+    "AMB-01": {"name": "Ambiguity", "severity": "medium", "default_penalty": 3, "dimension": "clarity", "description": "Vague or subjective terminology without measurable bounds."},
+    "AMB-02": {"name": "Weak Modal", "severity": "low", "default_penalty": 1, "dimension": "clarity", "description": "Non-mandatory modal auxiliary indicating optionality or ambiguity."},
+    "AMB-03": {"name": "Unresolved Pronoun", "severity": "medium", "default_penalty": 2, "dimension": "clarity", "description": "Ambiguous pronoun reference with unclear antecedent."},
+    "TBD-01": {"name": "Placeholder Term", "severity": "high", "default_penalty": 4, "dimension": "clarity", "description": "Incomplete draft marker or placeholder (TBD, TODO)."},
+    "COM-01": {"name": "Missing Actor", "severity": "medium", "default_penalty": 3, "dimension": "completeness", "description": "Requirement lacks an explicit subject or initiating entity."},
+    "COM-02": {"name": "Missing Action", "severity": "high", "default_penalty": 4, "dimension": "completeness", "description": "Requirement lacks an operational predicate or active verb."},
+    "COM-03": {"name": "Missing Object", "severity": "medium", "default_penalty": 3, "dimension": "completeness", "description": "Transitive verb lacks a direct grammatical object."},
+    "COM-04": {"name": "Incomplete Acceptance Criteria", "severity": "low", "default_penalty": 2, "dimension": "completeness", "description": "Missing operational context, boundary, or trigger condition."},
+    "TST-01": {"name": "Vague Non-Functional Requirement", "severity": "high", "default_penalty": 3, "dimension": "testability", "description": "Non-functional requirement without quantifiable verification metric."},
+    "TST-02": {"name": "Missing Observable Outcome", "severity": "medium", "default_penalty": 2, "dimension": "testability", "description": "Missing concrete verification result or observable state change."},
+    "ATO-01": {"name": "Multiple Actions", "severity": "medium", "default_penalty": 3, "dimension": "atomicity", "description": "Compound requirement specifying multiple independent functional actions."},
+    "ATO-02": {"name": "Word Limit", "severity": "low", "default_penalty": 2, "dimension": "atomicity", "description": "Requirement length exceeds recommended threshold (>30 words)."},
+    "DUP-EXACT": {"name": "Exact Duplicate", "severity": "high", "default_penalty": 4, "dimension": "uniqueness", "description": "Normalized text is identical to an earlier requirement (charged to higher ID)."},
+    "DUP-SEMANTIC": {"name": "Semantic Duplicate", "severity": "medium", "default_penalty": 0, "dimension": "uniqueness", "description": "Embedding similarity indicates potential duplicate requiring human review."},
+    "CNF-RULE": {"name": "Conflict", "severity": "high", "default_penalty": 6, "dimension": "consistency", "description": "Direct specification rule contradiction (charged to both requirements)."},
+    "CNF-NLI": {"name": "Conflict", "severity": "high", "default_penalty": 6, "dimension": "consistency", "description": "Contradiction confirmed by NLI model (charged to both requirements)."},
 }
 
-# Backward compatible penalty weights and severities by rule name and ID
+# Authoritative penalty weights and severities aligned with scoring.yaml / RULE_DEFINITIONS
 PENALTY_WEIGHTS = {
-    "Ambiguity": 3,
-    "Weak Modal": 1,
-    "Unresolved Pronoun": 2,
-    "Placeholder Term": 4,
-    "Missing Actor": 3,
-    "Missing Action": 4,
-    "Missing Object": 3,
-    "Multiple Actions": 3,
-    "Word Limit": 2,
-    "Vague Non-Functional Requirement": 3,
-    "Incomplete Acceptance Criteria": 2,
+    "Ambiguity": RULE_DEFINITIONS["AMB-01"]["default_penalty"],
+    "Weak Modal": RULE_DEFINITIONS["AMB-02"]["default_penalty"],
+    "Unresolved Pronoun": RULE_DEFINITIONS["AMB-03"]["default_penalty"],
+    "Placeholder Term": RULE_DEFINITIONS["TBD-01"]["default_penalty"],
+    "Missing Actor": RULE_DEFINITIONS["COM-01"]["default_penalty"],
+    "Missing Action": RULE_DEFINITIONS["COM-02"]["default_penalty"],
+    "Missing Object": RULE_DEFINITIONS["COM-03"]["default_penalty"],
+    "Multiple Actions": RULE_DEFINITIONS["ATO-01"]["default_penalty"],
+    "Word Limit": RULE_DEFINITIONS["ATO-02"]["default_penalty"],
+    "Vague Non-Functional Requirement": RULE_DEFINITIONS["TST-01"]["default_penalty"],
+    "Zero Target": RULE_DEFINITIONS["TST-01"]["default_penalty"],
+    "Missing Observable Outcome": RULE_DEFINITIONS["TST-02"]["default_penalty"],
+    "Incomplete Acceptance Criteria": RULE_DEFINITIONS["COM-04"]["default_penalty"],
     **{k: v["default_penalty"] for k, v in RULE_DEFINITIONS.items()},
 }
 
 SEVERITIES = {
-    "Ambiguity": "medium",
-    "Weak Modal": "low",
-    "Unresolved Pronoun": "medium",
-    "Placeholder Term": "high",
-    "Missing Actor": "medium",
-    "Missing Action": "high",
-    "Missing Object": "medium",
-    "Multiple Actions": "medium",
-    "Word Limit": "low",
-    "Vague Non-Functional Requirement": "medium",
-    "Incomplete Acceptance Criteria": "low",
+    "Ambiguity": RULE_DEFINITIONS["AMB-01"]["severity"],
+    "Weak Modal": RULE_DEFINITIONS["AMB-02"]["severity"],
+    "Unresolved Pronoun": RULE_DEFINITIONS["AMB-03"]["severity"],
+    "Placeholder Term": RULE_DEFINITIONS["TBD-01"]["severity"],
+    "Missing Actor": RULE_DEFINITIONS["COM-01"]["severity"],
+    "Missing Action": RULE_DEFINITIONS["COM-02"]["severity"],
+    "Missing Object": RULE_DEFINITIONS["COM-03"]["severity"],
+    "Multiple Actions": RULE_DEFINITIONS["ATO-01"]["severity"],
+    "Word Limit": RULE_DEFINITIONS["ATO-02"]["severity"],
+    "Vague Non-Functional Requirement": RULE_DEFINITIONS["TST-01"]["severity"],
+    "Zero Target": RULE_DEFINITIONS["TST-01"]["severity"],
+    "Missing Observable Outcome": RULE_DEFINITIONS["TST-02"]["severity"],
+    "Incomplete Acceptance Criteria": RULE_DEFINITIONS["COM-04"]["severity"],
     **{k: v["severity"] for k, v in RULE_DEFINITIONS.items()},
 }
 

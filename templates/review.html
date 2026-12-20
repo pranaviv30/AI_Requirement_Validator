@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+.review-controls {
+    display:flex;
+    flex-wrap:wrap;
+    gap:12px;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:18px;
+}
+.review-pills {
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+}
+.review-pill {
+    padding:7px 14px;
+    border-radius:999px;
+    border:1px solid var(--line);
+    background:var(--surface);
+    color:var(--ink);
+    font-size:13px;
+    font-weight:700;
+}
+.review-pill.active {
+    background:var(--btn-primary-bg);
+    color:var(--btn-primary-ink);
+    border-color:var(--btn-primary-bg);
+}
+.review-search-form {
+    display:flex;
+    gap:8px;
+    align-items:center;
+}
+.review-search-form input {
+    padding:8px 12px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--input-bg);
+    color:var(--input-ink);
+    min-width:220px;
+}
+.review-list { display:flex; flex-direction:column; gap:16px; }
+.review-parent-row {
+    background:var(--surface-2);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:16px 18px;
+}
+.review-card {
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-left:4px solid var(--line);
+    border-radius:14px;
+    padding:18px;
+    box-shadow:var(--shadow);
+}
+.review-card-header {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:10px;
+    margin-bottom:10px;
+}
+.review-score-small {
+    font-size:12px;
+    color:var(--muted);
+    margin-left:auto;
+    font-weight:700;
+}
+.review-req-text {
+    margin:0 0 14px;
+    font-size:1.05rem;
+    line-height:1.5;
+    overflow-wrap:anywhere;
+}
+.review-two-col {
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+    gap:16px;
+    align-items:stretch;
+}
+.review-col-box {
+    min-width:0;
+    background:var(--surface-2);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:14px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+.review-issue-card {
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:12px;
+    overflow-wrap:anywhere;
+}
+.review-issue-top {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    margin-bottom:6px;
+}
+.review-importance {
+    font-size:12px;
+    font-weight:700;
+    color:var(--muted);
+}
+.review-rewrite-box {
+    background:var(--surface);
+    color:var(--ink);
+    border:1px solid var(--line);
+    border-left:4px solid var(--primary);
+    border-radius:10px;
+    padding:12px 14px;
+    overflow-wrap:anywhere;
+}
+.pagination-bar {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    margin-top:20px;
+    padding-top:14px;
+    border-top:1px solid var(--line);
+}
+@media(max-width:900px) {
+    .review-two-col { grid-template-columns:1fr; }
+}
+</style>
+
+<section class="page-intro">
+    <h2>Review</h2>
+    <p>Each requirement with what is missing and a suggested wording update.</p>
+</section>
+
+<div class="filter-note">
+    <div>
+        Overall score: <strong>{{ analysis.score.final_score }} out of 100</strong>
+        &middot; Requirements analysed: <strong>{{ total_requirements }}</strong>
+    </div>
+</div>
+
+<div class="review-controls">
+    <div class="review-pills">
+        <a class="review-pill {% if status_filter not in ['critical', 'minor', 'clear'] %}active{% endif %}"
+           href="{{ url_for('results', status='all', q=search_q) }}">All ({{ counts['all'] }})</a>
+        <a class="review-pill {% if status_filter == 'critical' %}active{% endif %}"
+           href="{{ url_for('results', status='critical', q=search_q) }}">Critical / Major Revisions ({{ counts['critical'] }})</a>
+        <a class="review-pill {% if status_filter == 'minor' %}active{% endif %}"
+           href="{{ url_for('results', status='minor', q=search_q) }}">Minor Improvements ({{ counts['minor'] }})</a>
+        <a class="review-pill {% if status_filter == 'clear' %}active{% endif %}"
+           href="{{ url_for('results', status='clear', q=search_q) }}">Compliant / Clear ({{ counts['clear_count'] }})</a>
+    </div>
+    <form class="review-search-form" method="get" action="{{ url_for('results') }}">
+        <input type="hidden" name="status" value="{{ status_filter }}">
+        <input type="search" name="q" value="{{ search_q }}" placeholder="Search by ID (e.g., 1 or 14)">
+        <button class="button outline" type="submit">Search</button>
+    </form>
+</div>
+
+{% if total_requirements == 0 %}
+<div class="empty-state compact">
+    <h3>Analyze requirements first.</h3>
+    <p>Submit a requirement set before viewing the review.</p>
+</div>
+{% elif not records %}
+<div class="empty-state compact">
+    <h3>No matching requirements found.</h3>
+    <p>Try a different filter or search term.</p>
+</div>
+{% else %}
+<div class="review-list">
+    {% set split_parents = analysis.split_parents or [] %}
+    {% set parent_map = {} %}
+    {% for sp in split_parents %}
+        {% set _ = parent_map.update({sp.id: sp}) %}
+    {% endfor %}
+    {% set shown_parents = [] %}
+
+    {% for record in records %}
+        {% if record.parent_id and record.parent_id in parent_map and record.parent_id not in shown_parents %}
+            {% set _ = shown_parents.append(record.parent_id) %}
+            {% set sp = parent_map[record.parent_id] %}
+            <article class="review-parent-row">
+                <div class="requirement-heading">
+                    <span class="req-id">{{ sp.id }}</span>
+                    <span class="status-pill">{{ sp.note or 'Split into parts' }}</span>
+                </div>
+                <p style="margin:8px 0 0;"><strong>{{ sp.original_text }}</strong></p>
+            </article>
+        {% endif %}
+
+        <article class="review-card">
+            <div class="review-card-header">
+                <span class="req-id">{{ record.id }}</span>
+                <span class="tag">{{ record.plain_classification }}</span>
+                <span class="status-pill">{{ record.plain_status }}</span>
+                {% if record.from_known_results %}
+                <span class="tag">from known results</span>
+                {% endif %}
+                {% if record.score is defined and record.score is not none %}
+                <span class="review-score-small">{{ record.score }} out of 100</span>
+                {% endif %}
+            </div>
+            {% if record.analysis_error %}
+            <p class="muted" style="margin:0 0 8px;">Not fully checked: {{ record.analysis_error }}</p>
+            {% endif %}
+            <p class="review-req-text"><strong>{{ record.text }}</strong></p>
+
+            {% if not record.issues %}
+                <p class="muted" style="margin:0;">Clear. No changes suggested.</p>
+            {% else %}
+                <div class="review-two-col">
+                    <div class="review-col-box">
+                        {% for item in record.plain_issues %}
+                        <div class="review-issue-card">
+                            <div class="review-issue-top">
+                                <strong>{{ item.title }}</strong>
+                                <span class="review-importance">{{ item.importance }}</span>
+                            </div>
+                            {% if item.words %}
+                            <p class="muted" style="margin:0 0 4px; font-size:13px;">Evidence: <strong>{{ item.words }}</strong></p>
+                            {% endif %}
+                            <p style="margin:0; font-size:13px;">{{ item.sentence }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="review-col-box">
+                        <div>
+                            <div class="muted" style="font-size:12px; font-weight:700; margin-bottom:4px;">Suggested fix</div>
+                            {% if record.issues[0].suggestion %}
+                            <p style="margin:0;">{{ record.issues[0].suggestion }}</p>
+                            {% endif %}
+                        </div>
+
+                        {% if record.alternatives %}
+                            {% for alt in record.alternatives %}
+                            <div>
+                                <div class="muted" style="font-size:12px; font-weight:700; margin-bottom:4px;">Suggested wording</div>
+                                <div class="review-rewrite-box">
+                                    <p style="margin:0 0 10px;">{{ alt.text }}</p>
+                                    <button
+                                        class="button outline copy-button"
+                                        type="button"
+                                        data-copy="{{ alt.text }}"
+                                    >Copy</button>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        </article>
+    {% endfor %}
+</div>
+
+{% if total_pages > 1 %}
+<div class="pagination-bar">
+    <span class="muted">Page {{ page }} of {{ total_pages }} ({{ total_filtered }} shown)</span>
+    <div class="button-group">
+        {% if page > 1 %}
+        <a class="button outline" href="{{ url_for('results', status=status_filter, q=search_q, page=page - 1) }}">Previous</a>
+        {% endif %}
+        {% if page < total_pages %}
+        <a class="button outline" href="{{ url_for('results', status=status_filter, q=search_q, page=page + 1) }}">Next</a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -71,20 +71,20 @@ class TestRequirementsSystem(unittest.TestCase):
         self.assertEqual(word_limit["evidence"], "31 words")
 
         score = score_breakdown([text])
-        self.assertIn(
-            {
-                "requirement_id": 1,
-                "issue": "Word Limit",
-                "penalty": PENALTY_WEIGHTS["Word Limit"],
-            },
-            score["penalties"],
+        self.assertTrue(
+            any(
+                p["requirement_id"] == 1
+                and p["issue"] == "Word Limit"
+                and p["penalty"] == PENALTY_WEIGHTS["Word Limit"]
+                for p in score["penalties"]
+            )
         )
 
         suggestions = generate_suggestions(text, issues)
         self.assertEqual(len(suggestions), 1)
         self.assertEqual(
             suggestions[0]["text"],
-            "Shorten this requirement to 30 words or fewer while preserving its intended meaning.",
+            text,
         )
 
     def test_30_word_requirement_does_not_receive_word_limit_issue(self):
@@ -149,37 +149,37 @@ class TestRequirementsSystem(unittest.TestCase):
             (
                 "The system must be fast.",
                 [{"issue_type": "Ambiguity", "evidence": "fast"}],
-                "[specified response time]",
+                "[the maximum time allowed, in seconds]",
             ),
             (
                 "Can view attendance records.",
                 [{"issue_type": "Missing Actor"}],
-                "[Responsible actor]",
+                "[the responsible user or component]",
             ),
             (
                 "The student portal.",
                 [{"issue_type": "Missing Action"}],
-                "[required action]",
+                "[the required action]",
             ),
             (
                 "The student must update.",
                 [{"issue_type": "Missing Object", "evidence": "update"}],
-                "[specified target or outcome]",
+                "[the affected item or outcome]",
             ),
             (
                 "The system must be fast.",
                 [{"issue_type": "Vague Non-Functional Requirement"}],
-                "[specified response time]",
+                "[the maximum time allowed, in seconds]",
             ),
             (
                 "The system must be secure.",
                 [{"issue_type": "Vague Non-Functional Requirement"}],
-                "[specified security control]",
+                "[the required security standard or method]",
             ),
             (
                 "The system shall store records.",
                 [{"issue_type": "Incomplete Acceptance Criteria"}],
-                "[acceptance condition]",
+                "[the triggering condition or limit]",
             ),
         ]
         with patch(
@@ -203,7 +203,7 @@ class TestRequirementsSystem(unittest.TestCase):
 
     def test_metrics(self):
         result = binary_metrics([1, 1, 0, 0], [1, 0, 1, 0])
-        self.assertEqual(result["confusion_matrix"], [[1, 1], [1, 1]])
+        self.assertEqual(result["confusion_matrix"]["matrix"], [[1, 1], [1, 1]])
 
 
 if __name__ == "__main__":

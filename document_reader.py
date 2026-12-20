@@ -37,7 +37,13 @@ def validate_file_signature(file_name: str, file_bytes: bytes) -> None:
 
     if suffix == ".pdf":
         if not file_bytes.startswith(b"%PDF"):
-            raise ValueError("Corrupted or invalid PDF file (missing PDF magic header).")
+            raise ValueError(f"Could not read '{file_name}': missing PDF header.")
+    elif suffix == ".png":
+        if not file_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError(f"Could not read '{file_name}': invalid PNG signature.")
+    elif suffix in {".jpg", ".jpeg"}:
+        if not file_bytes.startswith(b"\xff\xd8\xff"):
+            raise ValueError(f"Could not read '{file_name}': invalid JPEG signature.")
     elif suffix in {".docx", ".xlsx"}:
         if not file_bytes.startswith(b"PK\x03\x04"):
             raise ValueError(f"Corrupted or invalid {suffix.upper()[1:]} archive (missing OpenXML signature).")
@@ -147,8 +153,7 @@ def read_requirements(file_name: str, file_bytes: bytes) -> List[str]:
         clean_chars = re.sub(r"\s+", "", full_text)
         if len(clean_chars) < 10:
             raise ValueError(
-                "PDF contains no extractable text. It may be a scanned image or empty. "
-                "Please upload a searchable text-based PDF."
+                "No readable text was found in this file. Upload a PDF where text can be selected."
             )
 
         requirements = [line.strip() for line in full_text.splitlines() if line.strip()]
@@ -160,3 +165,68 @@ def read_requirements(file_name: str, file_bytes: bytes) -> List[str]:
         requirements = requirements[:MAX_REQUIREMENTS]
 
     return requirements
+
+
+def read_requirements_with_metadata(file_name: str, file_bytes: bytes) -> List[dict]:
+    """Parse requirements and attach source_file, source_section, and source_line metadata."""
+    lines = read_requirements(file_name, file_bytes)
+    suffix = Path(file_name).suffix.casefold()
+    section = None
+    if suffix == ".docx":
+        section = "Document Body"
+    elif suffix in {".csv", ".xlsx"}:
+        section = "Sheet1"
+    elif suffix == ".pdf":
+        section = "PDF Text"
+    return [
+        {
+            "text": text,
+            "source_file": file_name,
+            "source_section": section,
+            "source_line": idx,
+        }
+        for idx, text in enumerate(lines, start=1)
+    ]
+
+
+def extract_text_from_scan(file_name: str, file_bytes: bytes) -> str:
+    """Extract text from a PNG/JPEG image or scanned PDF via pytesseract/pdf2image."""
+    import shutil
+
+    validate_file_signature(file_name, file_bytes)
+    suffix = Path(file_name).suffix.casefold()
+    if suffix not in {".png", ".jpg", ".jpeg", ".pdf"}:
+        raise ValueError(f"Could not read '{file_name}'. Supported scan formats are PNG, JPG, JPEG, and PDF.")
+
+    try:
+        import pytesseract
+        from PIL import Image
+    except ImportError as exc:
+        raise RuntimeError(
+            "Text reading is not set up on this computer. Paste the text or upload a Word or text file."
+        ) from exc
+
+    if not shutil.which("tesseract"):
+        raise RuntimeError(
+            "Text reading is not set up on this computer. Paste the text or upload a Word or text file."
+        )
+
+    try:
+        if suffix in {".png", ".jpg", ".jpeg"}:
+            with Image.open(io.BytesIO(file_bytes)) as img:
+                return (pytesseract.image_to_string(img) or "").strip()
+
+        try:
+            from pdf2image import convert_from_bytes
+        except ImportError as exc:
+            raise RuntimeError(
+                "Text reading is not set up on this computer. Paste the text or upload a Word or text file."
+            ) from exc
+
+        pages = convert_from_bytes(file_bytes)
+        chunks = [(pytesseract.image_to_string(page) or "").strip() for page in pages]
+        return "\n".join(c for c in chunks if c)
+    except RuntimeError:
+        raise
+    except Exception as exc:
+        raise ValueError(f"Could not read '{file_name}'. Please check the file and try again.") from exc

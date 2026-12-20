@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: reqverify
+    runtime: python
+    # Using requirements-lite.txt to avoid ~2.5 GB torch/transformers build timeout on Render free/starter tiers;
+    # swap to requirements.txt for full local semantic/NLI inference.
+    buildCommand: pip install -r requirements-lite.txt
+    startCommand: waitress-serve --host=0.0.0.0 --port=$PORT app:app
+    healthCheckPath: /health
+    envVars:
+      - key: REQUIREMENTS_APP_SECRET
+        generateValue: true
+      - key: FLASK_HTTPS
+        value: "1"
+      - key: REQVERIFY_ADMIN_USER
+        sync: false
+      - key: REQVERIFY_ADMIN_PASSWORD
+        sync: false

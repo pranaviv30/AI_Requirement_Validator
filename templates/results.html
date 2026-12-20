@@ -1,22 +1,58 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="page-intro"><p class="eyebrow">ENGINE OUTPUT</p><h2>Classification and issue review</h2><p>Every result below comes from the shared backend analysis pipeline.</p></section>
-<div class="filter-note">Score: <strong>{{ analysis.score.final_score }}/100</strong> · {{ analysis.score.note }}</div>
+<section class="page-intro">
+    <h2>Classification and issues</h2>
+    <p>Each requirement with its type, score, and any issues found.</p>
+</section>
+
+<div class="filter-note">
+    <div>
+        Overall score: <strong>{{ analysis.score.final_score }}/100</strong>
+        · Requirements analysed: <strong>{{ analysis.requirements|length }}</strong>
+    </div>
+</div>
+
+{% if analysis.split_parents %}
+{% for sp in analysis.split_parents %}
+<article class="requirement-card">
+    <div class="requirement-heading">
+        <span class="req-id">{{ sp.id }}</span>
+        <span class="status-pill">{{ sp.note }}</span>
+    </div>
+    <h3>{{ sp.original_text }}</h3>
+</article>
+{% endfor %}
+{% endif %}
+
 {% for record in analysis.requirements %}
 <article class="requirement-card">
-    <div class="requirement-heading"><span class="req-id">{{ record.id }}</span><span class="tag {{ record.category|lower }}">{{ record.classification }}</span></div>
-    <h3>{{ record.text }}</h3>
-    {% if record.classification_evidence %}
-        <p class="muted"><b>Classification evidence:</b>
-        {% for category, terms in record.classification_evidence.items() %}
-            {{ category }} ({{ terms|join(", ") }}){% if not loop.last %}; {% endif %}
-        {% endfor %}
-        {% if record.secondary_categories %} · Secondary: {{ record.secondary_categories|join(", ") }}{% endif %}
-        </p>
-    {% endif %}
+    <div class="requirement-heading">
+        <span class="req-id">{{ record.id }}</span>
+        <span class="tag {{ record.category|lower }}">{{ record.classification }}</span>
+        {% if record.score is defined and record.score is not none %}
+        <span class="score-badge">{{ record.score }}/100</span>
+        {% endif %}
+        {% if record.status %}
+        <span class="status-pill">{{ record.status }}</span>
+        {% endif %}
+    </div>
+
+    <h3>{{ record.text | highlight_evidence(record.issues) }}</h3>
+
     {% if record.issues %}
-        {% for issue in record.issues %}<div class="issue {{ issue.severity }}"><div><strong>{{ issue.issue_type }}</strong><span class="severity">{{ issue.severity }}</span></div><p><b>Evidence:</b> {{ issue.evidence }}</p><p>{{ issue.explanation }}</p><p class="suggestion">Suggestion: {{ issue.suggestion }}</p></div>{% endfor %}
-    {% else %}<div class="valid-state">✓ No supported issues detected for this requirement.</div>{% endif %}
+        {% for issue in record.issues %}
+        <div class="issue">
+            <div>
+                <strong>{{ issue | plain_issue }}</strong>
+            </div>
+            {% if issue.suggestion %}
+            <p class="suggestion"><b>Suggested fix:</b> {{ issue.suggestion }}</p>
+            {% endif %}
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="valid-state">✓ No issues found.</div>
+    {% endif %}
 </article>
 {% endfor %}
 {% endblock %}

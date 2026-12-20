@@ -1,0 +1,12 @@
+The system shall display the dashboard within 2 seconds.
+The system shall display the dashboard within 2 seconds.
+Students shall be able to submit their assignments through the system.
+Students can upload their assignments to the system.
+The system shall respond within 2 seconds.
+The system shall respond within 0 seconds.
+The system shall send email notifications within 5 seconds.
+The system shall send email notifications within 10 seconds.
+The system shall validate the user input and save the record to the database.
+The system shall allow administrators to delete user accounts.
+The system shall prevent students from deleting their submitted assignments.
+The system shall encrypt all stored passwords.

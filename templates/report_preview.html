@@ -2,276 +2,143 @@
 {% block content %}
 <div class="report-preview-actions no-print">
     <div>
-        <a class="button outline" href="{{ url_for('reports') }}">← Back to Exports</a>
+        <a class="button outline" href="{{ url_for('reports') }}">← Back to Reports</a>
     </div>
     <div class="button-group">
-        <button class="button primary" onclick="window.print()">🖨️ Print / Save PDF</button>
-        <a class="button secondary" href="{{ url_for('download_word_report') }}">Word (.docx)</a>
-        <a class="button secondary" href="{{ url_for('download_excel_report') }}">Excel (.xlsx)</a>
-        <a class="button secondary" href="{{ url_for('download_csv_report') }}">CSV (.csv)</a>
-        <a class="button secondary" href="{{ url_for('download_json_report') }}">JSON (.json)</a>
+        <button class="button primary" onclick="window.print()">Print / Save PDF</button>
+        <a class="button secondary" href="{{ url_for('download_word_report') }}">Download Word (.docx)</a>
     </div>
 </div>
 
 <article class="report-document printable">
     <header class="report-doc-header">
         <div class="report-branding">
-            <span class="report-badge">ReqVerify System</span>
-            <h1>Software Requirements Quality Audit & Validation Report</h1>
-            <p class="report-meta">Automated Verification against ISO/IEC 25010 Quality Model</p>
-        </div>
-        <div class="report-score-box">
-            <span class="report-score-num">{{ score.batch_score or score.final_score or 0 }}<span class="max-score">/100</span></span>
-            <span class="grade-pill grade-{{ score.grade or 'F' }}">Grade {{ score.grade or 'N/A' }}</span>
+            <h1>{{ report.title }}</h1>
+            <p class="muted" style="margin:4px 0 0;">
+                Project: {{ report.project_name }} &middot; Date: {{ report.date }} &middot; Requirements analysed: {{ report.requirement_count }} &middot; Overall score: {{ report.overall_score }} out of 100
+            </p>
         </div>
     </header>
 
-    <hr class="report-rule">
+    <hr class="report-divider">
 
     <section class="report-section">
-        <h2>1. Executive Summary</h2>
-        <div class="stats-grid">
-            <div class="metric-card">
-                <span class="metric-value">{{ requirements|length }}</span>
-                <span class="metric-label">Total Requirements</span>
-            </div>
-            <div class="metric-card">
-                <span class="metric-value">{{ score.total_penalty or 0 }}</span>
-                <span class="metric-label">Total Penalties</span>
-            </div>
-            <div class="metric-card">
-                <span class="metric-value">{{ exact_duplicates|length }}</span>
-                <span class="metric-label">Exact Duplicates</span>
-            </div>
-            <div class="metric-card">
-                <span class="metric-value">{{ (semantic_duplicates or [])|length }}</span>
-                <span class="metric-label">Semantic Duplicates</span>
-            </div>
-            <div class="metric-card">
-                <span class="metric-value">{{ conflicts|length }}</span>
-                <span class="metric-label">Conflict Pairs</span>
-            </div>
-        </div>
-
-        {% if score.dimension_scores %}
-        <h3>Quality Dimensions Breakdown (ISO/IEC 25010)</h3>
-        <table class="report-table">
-            <thead>
-                <tr>
-                    <th>Quality Dimension</th>
-                    <th>Mean Score</th>
-                    <th>Associated Rules</th>
-                    <th>Weight</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td><strong>Clarity</strong></td>
-                    <td>{{ score.dimension_scores.clarity }}%</td>
-                    <td>AMB-01, AMB-02, AMB-03, TBD-01</td>
-                    <td>20%</td>
-                </tr>
-                <tr>
-                    <td><strong>Completeness</strong></td>
-                    <td>{{ score.dimension_scores.completeness }}%</td>
-                    <td>COM-01, COM-02, COM-03, COM-04</td>
-                    <td>25%</td>
-                </tr>
-                <tr>
-                    <td><strong>Testability</strong></td>
-                    <td>{{ score.dimension_scores.testability }}%</td>
-                    <td>TST-01, TST-02</td>
-                    <td>20%</td>
-                </tr>
-                <tr>
-                    <td><strong>Atomicity</strong></td>
-                    <td>{{ score.dimension_scores.atomicity }}%</td>
-                    <td>ATO-01, ATO-02</td>
-                    <td>10%</td>
-                </tr>
-                <tr>
-                    <td><strong>Uniqueness</strong></td>
-                    <td>{{ score.dimension_scores.uniqueness }}%</td>
-                    <td>Exact & Semantic Similarity Check</td>
-                    <td>10%</td>
-                </tr>
-                <tr>
-                    <td><strong>Consistency</strong></td>
-                    <td>{{ score.dimension_scores.consistency }}%</td>
-                    <td>Rule & NLI Contradiction Analysis</td>
-                    <td>15%</td>
-                </tr>
-            </tbody>
-        </table>
+        <h2>I. Executive summary</h2>
+        <p>{{ report.summary_paragraph }}</p>
+        <h3>Top issues to fix first</h3>
+        {% if report.top_issues %}
+        <ul>
+            {% for item in report.top_issues %}
+            <li>{{ item }}</li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="muted">No issues were found.</p>
         {% endif %}
     </section>
 
     <section class="report-section">
-        <h2>2. Requirements Verification & Issue Breakdown</h2>
-        {% for req in requirements %}
-        <div class="report-req-item">
-            <div class="report-req-header">
-                <span class="req-id">{{ req.id }}</span>
-                <span class="badge">{{ req.category }}</span>
-                {% if req.score %}
-                <span class="score-badge grade-{{ req.grade }}">{{ req.score }}/100 (Grade {{ req.grade }})</span>
-                {% endif %}
-            </div>
-            <p class="req-text">{{ req.text }}</p>
-
-            {% if req.issues %}
-            <div class="report-issues-box">
-                <strong>Detected Quality Issues:</strong>
-                <ul>
-                    {% for iss in req.issues %}
-                    <li>
-                        <span class="severity-tag {{ iss.severity }}">{{ iss.severity|upper }}</span>
-                        <strong>[{{ iss.rule_id or 'RULE' }}] {{ iss.issue_type }}</strong>:
-                        {% if iss.explanation %}{{ iss.explanation }}{% endif %}
-                        {% if iss.evidence %}<em class="evidence-text">Evidence: “{{ iss.evidence }}”</em>{% endif %}
-                        {% if iss.suggestion %}<div class="issue-suggestion">Recommendation: {{ iss.suggestion }}</div>{% endif %}
-                    </li>
+        <h2>II. Requirement review table</h2>
+        {% if report.review_rows %}
+        <div style="overflow-x:auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="width:92px; white-space:nowrap;">ID</th>
+                        <th>Requirement</th>
+                        <th style="width:160px;">Status</th>
+                        <th>Issues with evidence</th>
+                        <th>Suggested improvement</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in report.review_rows %}
+                    <tr>
+                        <td style="width:92px; white-space:nowrap;"><span class="req-id">{{ row.id }}</span></td>
+                        <td style="overflow-wrap:anywhere;">{{ row.text }}</td>
+                        <td>{{ row.status }}</td>
+                        <td>{{ row.missing }}</td>
+                        <td style="overflow-wrap:anywhere;">{{ row.rewrite or 'No change needed' }}</td>
+                    </tr>
                     {% endfor %}
-                </ul>
-            </div>
-            {% else %}
-            <p class="clean-tag">✓ No quality violations detected.</p>
-            {% endif %}
+                </tbody>
+            </table>
         </div>
-        {% endfor %}
+        {% else %}
+        <p class="muted">No requirements analysed.</p>
+        {% endif %}
     </section>
 
-    {% if exact_duplicates or semantic_duplicates %}
     <section class="report-section">
-        <h2>3. Duplicate & Similarity Findings</h2>
-        <table class="report-table">
-            <thead>
-                <tr>
-                    <th>Type</th>
-                    <th>Requirement 1</th>
-                    <th>Requirement 2</th>
-                    <th>Similarity</th>
-                    <th>Reason</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for dup in exact_duplicates %}
-                <tr>
-                    <td><span class="badge">Exact</span></td>
-                    <td><code>{{ dup.first_req_id or dup.first_id }}</code></td>
-                    <td><code>{{ dup.second_req_id or dup.second_id }}</code></td>
-                    <td>1.00</td>
-                    <td>Normalized text exact match</td>
-                </tr>
-                {% endfor %}
-                {% for sdup in semantic_duplicates or [] %}
-                <tr>
-                    <td><span class="badge warning">Semantic</span></td>
-                    <td><code>{{ sdup.first_req_id or sdup.first_id }}</code></td>
-                    <td><code>{{ sdup.second_req_id or sdup.second_id }}</code></td>
-                    <td>{{ "%.2f"|format(sdup.similarity_score or sdup.similarity or 0) }}</td>
-                    <td>{{ sdup.reason or 'Cosine similarity exceeded calibrated threshold' }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <h2>III. Duplicates and contradictions</h2>
+        <h3>Duplicates</h3>
+        {% if report.duplicates %}
+        <ul>
+            {% for d in report.duplicates %}
+            <li>{{ d.sentence }}</li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="muted">{{ report.duplicates_empty_text }}</p>
+        {% endif %}
+        <h3>Contradictions</h3>
+        {% if report.conflicts %}
+        <ul>
+            {% for c in report.conflicts %}
+            <li>{{ c.sentence }}</li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="muted">{{ report.conflicts_empty_text }}</p>
+        {% endif %}
     </section>
-    {% endif %}
 
-    {% if conflicts %}
     <section class="report-section">
-        <h2>4. Contradiction & Conflict Review</h2>
-        <table class="report-table">
-            <thead>
-                <tr>
-                    <th>Req 1</th>
-                    <th>Req 2</th>
-                    <th>Category</th>
-                    <th>Type</th>
-                    <th>Explanation</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for cnf in conflicts %}
-                <tr>
-                    <td><code>{{ cnf.first_req_id or cnf.first_id }}</code></td>
-                    <td><code>{{ cnf.second_req_id or cnf.second_id }}</code></td>
-                    <td>{{ cnf.category }}</td>
-                    <td>{{ cnf.conflict_type }}</td>
-                    <td>{{ cnf.explanation }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <h2>IV. Dependencies and traceability</h2>
+        {% if report.dep_rows %}
+        <div style="overflow-x:auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Requirement</th>
+                        <th>Depends on</th>
+                        <th>Type</th>
+                        <th>Reason</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for drow in report.dep_rows %}
+                    <tr>
+                        <td style="white-space:nowrap;"><span class="req-id">{{ drow.source_id }}</span></td>
+                        <td style="white-space:nowrap;"><span class="req-id">{{ drow.target_id }}</span></td>
+                        <td>{{ drow.type_label }}</td>
+                        <td>{{ drow.reason }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="muted">None found.</p>
+        {% endif %}
+        {% if report.top_impact %}
+        <h3>Bottlenecks</h3>
+        <ul>
+            {% for ti in report.top_impact %}
+            <li>{{ ti }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        <h3>Independent requirements</h3>
+        {% if report.independent_reqs %}
+        <p>{{ report.independent_reqs | join(', ') }}</p>
+        {% else %}
+        <p class="muted">No independent requirements found.</p>
+        {% endif %}
     </section>
-    {% endif %}
 
-    {% if test_cases %}
-    <section class="report-section">
-        <h2>5. Automated Test Cases (BDD & Boundary Partitions)</h2>
-        <table class="report-table">
-            <thead>
-                <tr>
-                    <th>Test ID</th>
-                    <th>Requirement</th>
-                    <th>Title</th>
-                    <th>BDD Specification</th>
-                    <th>Boundary Partitions</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for tc in test_cases %}
-                <tr>
-                    <td><code>{{ tc.id }}</code></td>
-                    <td><code>{{ tc.req_id }}</code></td>
-                    <td><strong>{{ tc.title }}</strong></td>
-                    <td>
-                        <div><em>Given</em> {{ tc.given_clause }}</div>
-                        <div><em>When</em> {{ tc.when_clause }}</div>
-                        <div><em>Then</em> {{ tc.then_clause }}</div>
-                    </td>
-                    <td>
-                        {% if tc.boundary_values %}
-                        {% for b in tc.boundary_values %}
-                        <div><code>{{ b.parameter }}</code>: [{{ b.partitions.below_boundary }} | {{ b.partitions.at_boundary }} | {{ b.partitions.above_boundary }}]</div>
-                        {% endfor %}
-                        {% else %}
-                        <span class="muted">None</span>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </section>
-    {% endif %}
-
-    {% if trace_links %}
-    <section class="report-section">
-        <h2>6. Traceability Matrix</h2>
-        <table class="report-table">
-            <thead>
-                <tr>
-                    <th>Link ID</th>
-                    <th>Source ID</th>
-                    <th>Target ID</th>
-                    <th>Relationship</th>
-                    <th>Description</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for link in trace_links %}
-                <tr>
-                    <td><code>#{{ link.id }}</code></td>
-                    <td><code>{{ link.source_req_id }}</code></td>
-                    <td><code>{{ link.target_req_id }}</code></td>
-                    <td><span class="badge">{{ link.link_type }}</span></td>
-                    <td>{{ link.description }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </section>
-    {% endif %}
+    <footer style="margin-top:24px; padding-top:12px; border-top:1px solid var(--line);" class="muted">
+        {{ report.footer_note }}
+    </footer>
 </article>
 {% endblock %}

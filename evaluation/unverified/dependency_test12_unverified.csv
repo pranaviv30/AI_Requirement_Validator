@@ -1,0 +1,13 @@
+req_id,text,expected_targets,expected_types,label_status
+REQ-001,The system shall display the login page within 2 seconds.,,,seed-unverified
+REQ-002,The system shall display the login page within 2 seconds.,,,seed-unverified
+REQ-003,The system shall send SMS alerts within 5 seconds.,,,seed-unverified
+REQ-004,The system shall send SMS alerts within 15 seconds.,,,seed-unverified
+REQ-005,The system shall store uploaded files for 30 days.,,,seed-unverified
+REQ-006,The system shall delete uploaded files after 0 days.,REQ-005,data,seed-unverified
+REQ-007,The system shall export the attendance report as a PDF.,,,seed-unverified
+REQ-008,The system shall allow instructors to approve student leave requests.,,,seed-unverified
+REQ-009,The system shall prevent students from approving their own leave requests.,,,seed-unverified
+REQ-010,The system shall notify the student when the leave request is approved.,REQ-008,mandatory,seed-unverified
+REQ-011,The system shall lock a user account after 5 failed login attempts.,,,seed-unverified
+REQ-012,The system shall encrypt all passwords stored in the database.,,,seed-unverified

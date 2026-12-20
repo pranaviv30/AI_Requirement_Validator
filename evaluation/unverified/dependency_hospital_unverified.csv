@@ -1,0 +1,17 @@
+req_id,text,expected_targets,label_status
+REQ-001,The system shall allow a receptionist to register a patient profile.,,seed-unverified
+REQ-002,The system shall allow a registered patient to verify their insurance details.,REQ-001,seed-unverified
+REQ-003,The system shall allow a verified patient to search available doctor slots.,REQ-002,seed-unverified
+REQ-004,The system shall allow a verified patient to schedule an appointment after a doctor slot is selected.,REQ-002;REQ-003,seed-unverified
+REQ-005,The system shall send an appointment confirmation after an appointment is scheduled.,REQ-004,seed-unverified
+REQ-006,The system shall allow a patient to view an appointment confirmation.,REQ-005,seed-unverified
+REQ-007,The system shall allow a patient to cancel a scheduled appointment using the appointment confirmation.,REQ-004;REQ-005,seed-unverified
+REQ-008,The system shall record a visit note after an appointment is completed.,REQ-004,seed-unverified
+REQ-009,The system shall generate a billing invoice based on the visit note.,REQ-008,seed-unverified
+REQ-010,The system shall allow a patient to pay a billing invoice.,REQ-009,seed-unverified
+REQ-011,The system shall issue a payment receipt after a billing invoice is paid.,REQ-010,seed-unverified
+REQ-012,The system shall display clinic opening hours on the public homepage.,,seed-unverified
+REQ-013,The system shall encrypt all stored medical records.,,seed-unverified
+REQ-014,The system shall support multi-language labels in the interface.,,seed-unverified
+REQ-015,The system shall log every administrative action to an audit trail.,,seed-unverified
+REQ-016,The system shall archive inactive records after 365 days.,,seed-unverified

@@ -14,7 +14,8 @@ class TestLauncher(unittest.TestCase):
 
     def test_new_server_uses_project_virtual_environment_python(self):
         process = MockProcess()
-        with patch("launch.port_is_ready", side_effect=[False, True]), \
+        with patch("launch.port_is_ready", return_value=False), \
+                patch("launch._is_health_ready", return_value=True), \
                 patch("launch.subprocess.Popen", return_value=process) as popen, \
                 patch("launch.time.sleep"), \
                 patch("launch.webbrowser.open"):
@@ -32,6 +33,9 @@ class MockProcess:
 
     def wait(self):
         return 0
+
+    def terminate(self):
+        return None
 
 
 if __name__ == "__main__":
