@@ -21,7 +21,7 @@
 <form id="analyze-form" class="panel form-panel" method="post" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label>Requirements, one per line
-        <textarea name="requirements" rows="12">{{ prefill_text or '' }}</textarea>
+        <textarea name="requirements" id="requirements-textarea" rows="12">{{ prefill_text or '' }}</textarea>
     </label>
     <div class="upload-box">
         <label>Upload document
@@ -35,9 +35,8 @@
         <div style="margin-top:8px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
             <button
                 class="button outline"
-                type="submit"
-                formaction="{{ url_for('analyze_extract_scan') }}"
-                onclick="var st=document.getElementById('scan-loading-msg'); if(st){st.classList.remove('hidden');}"
+                type="button"
+                onclick="submitExtractScan()"
             >Extract text from image or scan</button>
             <span id="scan-loading-msg" class="muted hidden">Reading text from file...</span>
         </div>
@@ -47,4 +46,39 @@
         {% if active_job_id %}Analyzing...{% else %}Analyze requirements{% endif %}
     </button>
 </form>
+
+<script>
+function submitExtractScan() {
+    var fileInput = document.getElementById('document-input');
+    if (!fileInput || !fileInput.files || !fileInput.files.length) {
+        alert('Choose an image (.png, .jpg, .jpeg) or scanned PDF first.');
+        return;
+    }
+    var st = document.getElementById('scan-loading-msg');
+    if (st) st.classList.remove('hidden');
+
+    var ocrForm = document.createElement('form');
+    ocrForm.method = 'post';
+    ocrForm.action = "{{ url_for('analyze_extract_scan') }}";
+    ocrForm.enctype = 'multipart/form-data';
+    ocrForm.style.display = 'none';
+
+    var csrf = document.createElement('input');
+    csrf.type = 'hidden';
+    csrf.name = 'csrf_token';
+    csrf.value = "{{ csrf_token }}";
+    ocrForm.appendChild(csrf);
+
+    var dt = new DataTransfer();
+    dt.items.add(fileInput.files[0]);
+    var fileClone = document.createElement('input');
+    fileClone.type = 'file';
+    fileClone.name = 'document';
+    fileClone.files = dt.files;
+    ocrForm.appendChild(fileClone);
+
+    document.body.appendChild(ocrForm);
+    ocrForm.submit();
+}
+</script>
 {% endblock %}
