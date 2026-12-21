@@ -120,7 +120,7 @@ def lemma_jaccard_duplicates(
                 continue
             union = s1 | s2
             jaccard = len(s1 & s2) / len(union) if union else 0.0
-            if jaccard >= min_jaccard and _meaning_difference(parsed_reqs[first], parsed_reqs[second]) is None:
+            if jaccard == 1.0 or (jaccard >= min_jaccard and _meaning_difference(parsed_reqs[first], parsed_reqs[second]) is None):
                 results.append({
                     "first_id": first + 1,
                     "second_id": second + 1,
